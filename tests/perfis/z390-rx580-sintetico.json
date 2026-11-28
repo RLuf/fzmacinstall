@@ -1,0 +1,57 @@
+{
+ "cpu": {
+  "vendor": "GenuineIntel",
+  "name": "Intel i9-9900K",
+  "family": 6,
+  "model": 158,
+  "stepping": 12,
+  "cores": 8,
+  "threads": 16,
+  "hypervisor": false,
+  "avx": true,
+  "avx2": true,
+  "sse4_2": true
+ },
+ "pci": [
+  {
+   "addr": "0000:00:02.0",
+   "vendor": "8086",
+   "device": "3e98",
+   "class": "030000"
+  },
+  {
+   "addr": "0000:01:00.0",
+   "vendor": "1002",
+   "device": "67df",
+   "class": "030000"
+  },
+  {
+   "addr": "0000:00:1f.0",
+   "vendor": "8086",
+   "device": "a305",
+   "class": "060100"
+  },
+  {
+   "addr": "0000:00:1f.6",
+   "vendor": "8086",
+   "device": "15bc",
+   "class": "020000"
+  }
+ ],
+ "codecs": [
+  "Realtek ALC892"
+ ],
+ "nics": [
+  {
+   "iface": "eth0",
+   "mac": "02:00:00:00:00:04",
+   "pci": "x"
+  }
+ ],
+ "chassis": 3,
+ "vendor": "SINTETICO",
+ "product": "z390-rx580-sintetico",
+ "board": "-",
+ "uefi": true,
+ "mem_gb": 32
+}

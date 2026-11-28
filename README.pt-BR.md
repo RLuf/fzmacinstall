@@ -1,0 +1,232 @@
+<div align="center">
+
+# fzmacinstall
+
+**Disco externo bootável com macOS (recovery oficial da Apple + OpenCore) e EFI do OpenCore gerada para o hardware da própria máquina de destino**
+
+[![macOS Catalina 10.15.7 verificado](https://img.shields.io/badge/Verificado-macOS%20Catalina%2010.15.7-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/RLuf/fzmacinstall)
+[![OpenCore 1.0.8](https://img.shields.io/badge/OpenCore-1.0.8-4c1?style=flat-square)](https://github.com/RLuf/fzmacinstall)
+[![ocvalidate No issues found](https://img.shields.io/badge/ocvalidate-No%20issues%20found-2ea043?style=flat-square)](https://github.com/RLuf/fzmacinstall)
+[![Host Linux bash + Python 3.7+](https://img.shields.io/badge/Host-Linux%20%C2%B7%20bash%20%C2%B7%20Python%203.7%2B%20stdlib-0969da?style=flat-square&logo=linux&logoColor=white)](https://github.com/RLuf/fzmacinstall)
+[![Intel + AMD](https://img.shields.io/badge/CPU-Intel%20%2B%20AMD%20(AMD%20Vanilla)-ED1C24?style=flat-square)](https://github.com/RLuf/fzmacinstall)
+[![License GPL-2.0](https://img.shields.io/badge/License-GPL--2.0-0969da?style=flat-square)](LICENSE)
+
+🌐 [English](README.md) · **Português (Brasil)**
+
+<!-- Coloque o print ou GIF principal aqui antes do anúncio, ex.: ![Menu do OpenCore do fzmacinstall](tests/evidencias/01-picker.png) -->
+
+</div>
+
+---
+
+## Visão Geral
+
+O `fzmacinstall` prepara um disco externo bootável com macOS — o **recovery oficial da Apple** mais o **OpenCore** — e gera uma EFI do OpenCore **sob medida para o hardware da máquina de destino**. O objetivo é dar uma chance real de rodar macOS a quem não pode comprar um Mac, em qualquer hardware onde isso seja possível.
+
+Tudo parte do Linux: coleta-se o perfil de hardware na máquina de destino, o planejador decide componente por componente, a EFI nativa do OpenCore é montada e validada a partir do `Sample.plist` da release, e o disco GPT (`EFI`, `CATREC`, `MACOS`) é gravado e relido para confirmar o que foi escrito. Dali em diante segue o caminho normal da Apple: bootar o recovery, formatar no Utilitário de Disco e Reinstalar macOS.
+
+As regras seguem o [OpenCore Install Guide da Dortania](https://dortania.github.io/OpenCore-Install-Guide/). Valores que as ferramentas não têm como comprovar (IDs, quirks, layouts) não são inventados: ficam citados no código ou marcados como não verificados.
+
+### Destaques Verificados
+
+| Verificação | Resultado |
+|---|---|
+| **Base no hardware real (13/11/2026)** | Lenovo IdeaPad 1 `82X5`, Ryzen 5 7520U, Radeon 610M: **macOS Catalina 10.15.7** instalado e rodando a partir de SSD USB, com vídeo em framebuffer, som, microfone, rede por adaptador USB, iCloud e Apple ID |
+| **Build de Intel real (27/11/2026)** | `walker02-real.json` (i3-9100F, H310) para Catalina: **OpenCore 1.0.8**, **5 kexts**, **4 SSDTs**, validação interna limpa, `ocvalidate`: **`No issues found`**, `fzmac_hw.py validate`: nenhum problema |
+| **Cobertura do planejador** | `fzmac_hw.py plan` retorna `0` nos **6 perfis** de [`tests/perfis/`](tests/perfis/) |
+| **Diagnóstico de boot** | `fzmac_bootdiag.py logs` leu os **12 logs reais do OpenCore** em [`tests/evidencias/pop-real/`](tests/evidencias/pop-real/) |
+| **Experimento de GPU isolado** | `fzmac_video_exp.py make` criou uma instância isolada `EFI/OCX` |
+| **Checagens estáticas** | `bash -n` (instalador e `mac/*.command`), `py_compile` das 4 ferramentas em Python e `shellcheck -S warning`: passaram |
+
+---
+
+## Recursos
+
+| Verificado | Estado | Onde |
+|---|---|---|
+| Instalação e boot do Catalina 10.15.7 a partir de SSD USB (IdeaPad 1 `82X5`) | ✅ | Hardware real, 13/11 |
+| Vídeo em framebuffer (sem aceleração), som, microfone, rede USB, iCloud, Apple ID | ✅ | Hardware real, 13/11 |
+| Plano por componente sem recusa por hardware (6 perfis de teste, incluindo `pv01-real.json` com `--platform comet`) | ✅ | Offline |
+| Build da EFI + `fzmac_hw.py validate` + `ocvalidate` (OpenCore 1.0.8) | ✅ | Offline (`walker02-real.json`; perfil `pop-real` com tabelas ACPI) |
+| Geração de `SSDT-CPUR-FZ`, `SSDT-I2CSTA-FZ` e `SSDT-XOSI` a partir das tabelas ACPI do destino | ✅ | Offline (build do `pop-real`) |
+| Modos de menu `etapas` e `manual`, `fzmac_issue.py pack`, `--identity-from` (serial/MLB/UUID/ROM mantidos) | ✅ | Offline (testes locais, 15/11) |
+
+| Também incluído |
+|---|
+| Correção da trava de boot: `ProvideMaxSlide=154` + `HfsPlus.efi` da Apple |
+| Menu por etapas do OpenCore (entrada `EFI` duplicada oculta por `.contentVisibility`) |
+| Trackpad I2C (`ELAN06FA`) via `SSDT-I2CSTA-FZ` + `_STA -> XSTA` |
+| Adaptadores USB de Wi-Fi / Bluetooth |
+| Experimento isolado da Radeon 610M em `EFI/OCX` |
+| `mac/fzmac-primeiro-boot.command` (fuso, nome do Mac, SSH opcional) |
+
+> **Versões do macOS:** o instalador oferece do High Sierra ao Sequoia (board-IDs do `recovery_urls.txt` do OpenCorePkg 1.0.8) e avisa na tela que **o Catalina é a única versão já testada de ponta a ponta**.
+
+---
+
+## Detalhes Técnicos
+
+### 1. Decisão por componente em vez de "INVIÁVEL"
+
+Versões anteriores podiam terminar num veredito único `INVIAVEL`. Esse veredito foi retirado:
+
+- `fzmac_hw.py plan` mostra a situação **por componente** (processador, vídeo, segunda GPU, áudio, rede cabeada, Wi-Fi, teclado, trackpad) e sempre retorna `0`.
+- Um **perfil mínimo** fica sempre disponível, com o vídeo básico UEFI/GOP como rede de segurança automática em vez de bloqueio (`--allow-fb-only` fica só por compatibilidade).
+- CPUs que as regras não reconhecem podem tentar com as regras de uma plataforma conhecida via `--platform` (`ivy`, `haswell`, `broadwell`, `skylake`, `kaby`, `coffee`, `comet`, `amd`).
+- CPUs AMD usam os patches de kernel do [AMD Vanilla](https://github.com/AMD-OSX/AMD_Vanilla) (famílias `15h`, `16h`, `17h`, `19h`), com `--amd-pat algrey|shaneee` para teste A/B e conjuntos de quirks de Booter `--booter A|B|C`.
+- Bloqueios restam só onde os dados do usuário correm risco (`plan["refuse"]`) ou quando o `build` precisa de um `--platform` explícito.
+
+### 2. Vídeo seguro e experimento de GPU isolado
+
+Tela preta não pode prender o usuário:
+
+- `--video auto|driver|tentativa|basico` define quais entradas de vídeo o menu do OpenCore oferece.
+- Uma entrada de **uso único** roda o `OpenShell.efi` que já vai na EFI, com `setvar`, para trocar os `boot-args` **só no boot seguinte**. Na partida seguinte o OpenCore apaga e regrava os `boot-args` do `config.plist` (`NVRAM` `Delete`/`Add`), então a volta ao vídeo básico não exige editar arquivo e não fica gravada.
+- Propriedades de GPU arriscadas vão para o [`fzmac_video_exp.py`](fzmac_video_exp.py), que nunca mexe na configuração que já funciona:
+
+```text
+fzmac_video_exp.py
+ ├─ make    copia EFI/OC → EFI/OCX com as propriedades do experimento
+ │          (--gpu-path, --device-id, --model, --rom → ATY,bin_image, --weg só dentro do experimento)
+ ├─ arm     grava a entrada "EXPERIMENTO de video": cria uma opção de boot do firmware para
+ │          EFI\OCX\OpenCore.efi, marca BootNext (vale para UM boot) e reinicia
+ │            └─ travou / tela preta → desligar e ligar: o firmware já apagou o BootNext → volta para EFI/OC
+ └─ remove  apaga EFI/OCX e a entrada de menu
+```
+
+### 3. Menu do OpenCore por etapas
+
+Alternável a qualquer momento com `./fzmacinstall.sh --menu DISPOSITIVO [etapas|manual]` ou `fzmac_hw.py menu`:
+
+- **`etapas` (padrão em discos novos):** `HideAuxiliary=True`, espera de 10 s e `ScanPolicy` travado no barramento do boot (`usb` por padrão, também `sata`/`nvme`) com `OC_SCAN_DEVICE_LOCK`, para que a entrada padrão não venha de outro disco. Segurar `ESPAÇO` para a contagem e mostra todas as entradas.
+- `EFI/BOOT/.contentVisibility` com `Disabled` oculta a entrada `EFI` duplicada; o `validate` reprova um menu por etapas sem ele, porque o OpenCore chamaria a si mesmo em laço.
+- **`manual`:** mostra tudo e espera a escolha, como era até a versão 1.0.
+
+### 4. SSDT do trackpad I2C gerado das tabelas ACPI da própria máquina
+
+Com `sudo ./fzmacinstall.sh --collect` (ou `--acpi-dir`), os `DSDT.aml`/`SSDT*.aml` do destino entram no perfil. O gerador então:
+
+1. Localiza o dispositivo I2C HID e o seu `_STA` nas tabelas da própria máquina.
+2. Acrescenta um rename ACPI `_STA -> XSTA` **limitado a esse dispositivo**.
+3. Gera o `SSDT-I2CSTA-FZ.aml`, que devolve `0x0F` no Darwin e o `XSTA` original nos outros sistemas.
+
+`--i2c-hid` inclui o VoodooI2C mais o kext satélite correspondente; `--i2c-mode polling|polling-gpio|auto` escolhe a estratégia de interrupção. O `iasl` (`acpica-tools`) é opcional e usado nos SSDTs gerados (`SSDT-CPUR-FZ`, `SSDT-I2CSTA-FZ`).
+
+### 5. Diagnóstico de trava no boot: `slide`, `ProvideMaxSlide` e `HfsPlus.efi`
+
+O [`fzmac_bootdiag.py`](fzmac_bootdiag.py) separa leitura lenta do recovery de trava de verdade:
+
+- `logs --oc PASTA [--macos-log system.log]` classifica cada boot do OpenCore e procura relação com o `slide` do kernel, casando o `EXITBS:START` com o `BOOT_TIME` do macOS.
+- `ajustar --config config.plist` muda `slide`, `ProvideMaxSlide`, `ForceExitBootServices`, quirks de Booter ou um driver UEFI; sem `--gravar`, só mostra o que mudaria.
+- `build --max-slide 0-254` limita o sorteio do slide (`ProvideMaxSlide`); `--force-exit-bs` serve só para logs que mostram `Boot failed - Aborted` logo após `EXITBS:START`.
+- `--hfs apple` troca o `OpenHfsPlus.efi` pelo `HfsPlus.efi` da Apple, do OcBinaryData da acidanthera, conferido contra um SHA-256 fixo.
+
+> **Medição (13/11/2026, recovery do Catalina):** a leitura do kernel levou **3 s** com o `HfsPlus.efi` da Apple em máquina virtual e **212 s** no hardware real com o `OpenHfsPlus.efi` (fonte: comentário acima de `HFSPLUS_URL` no [`fzmac_hw.py`](fzmac_hw.py)). Os dois números vêm de ambientes diferentes.
+
+### 6. Tabela de rede e preservação da identidade
+
+- As tabelas abertas `NET_TABLE`, `ETH_KEXTS`, `RTWLANU` (Wi-Fi USB) e `USB_BT` mapeiam Ethernet, Wi-Fi e Bluetooth USB; IDs novos podem entrar sem mexer no código, num `fzmac_ids.json` ao lado do `fzmac_hw.py`.
+- `--tether android` inclui o HoRNDIS para o recovery usar a rede de um celular por ancoragem USB.
+- `--identity-from CONFIG.plist` mantém serial, MLB, UUID e ROM do `config.plist` de uma EFI já em uso, para que a EFI regerada conserve a mesma identidade SMBIOS.
+
+---
+
+## Fluxo de Instalação
+
+```text
+Máquina de destino (qualquer Linux)
+ └─ sudo ./fzmacinstall.sh --collect > destino.json       perfil v3 (+ tabelas ACPI com root)
+     │
+Máquina que grava (Linux, root)
+ └─ sudo ./fzmacinstall.sh  →  1) disco físico  →  perfil 1 (esta máquina) ou 2 (JSON do destino)
+     ├─ plan      situação por componente, versão do macOS, rede do recovery, vídeo, menu, partições
+     ├─ build     EFI do OpenCore a partir do Sample.plist  →  validação interna  →  ocvalidate
+     ├─ recovery  recovery da Apple via macrecovery.py, com verificação
+     └─ gravação  GPT: EFI · CATREC · MACOS  →  confirmação digitando o caminho  →  releitura
+         │
+A máquina de destino boota pelo disco externo
+ └─ menu do OpenCore  →  CATREC (recovery da Apple)
+     └─ Utilitário de Disco: formatar a partição do macOS em APFS
+         └─ Reinstalar macOS  →  boots seguintes: escolher o volume do macOS instalado
+             └─ opcional: mac/fzmac-primeiro-boot.command · mac/fzmac-issue.command
+```
+
+---
+
+## Uso
+
+Na **máquina de destino**, com qualquer Linux (use `sudo` para incluir as tabelas ACPI do SSDT sob medida do trackpad I2C):
+
+```bash
+sudo ./fzmacinstall.sh --collect > destino.json
+```
+
+Na **máquina que vai gravar o disco**, como root:
+
+```bash
+sudo ./fzmacinstall.sh
+```
+
+Menu principal: `1)` disco físico ou externo bootável, `2)` arquivo de imagem `.img`, `3)` gravar imagem pronta em um disco, `4)` testar o boot de um disco ou imagem numa VM, `5)` montar o pacote opcional para abrir uma issue. Na opção 1, escolha o perfil `1` (esta máquina) ou `2` (JSON do destino). O instalador analisa o hardware, pergunta a versão do macOS, a rede do recovery, o modo de vídeo, o menu e o particionamento, pede a confirmação **digitando o caminho do disco**, grava e relê o que gravou.
+
+Depois de bootar pelo disco: no menu do OpenCore escolha o recovery (`CATREC`), formate a partição do macOS em APFS no Utilitário de Disco e use Reinstalar macOS. Nos boots seguintes, escolha o volume do macOS instalado. No modo por etapas, segure `ESPAÇO` para ver todas as entradas.
+
+Outros pontos de entrada:
+
+```bash
+sudo ./fzmacinstall.sh --menu DISPOSITIVO [etapas|manual]  # mostra ou troca o menu do OpenCore de um disco pronto
+sudo ./fzmacinstall.sh --check-target DISPOSITIVO          # só informa se pode ser destino; não grava nada
+sudo ./fzmacinstall.sh --issue [DISPOSITIVO]               # pacote de diagnóstico + link de issue (opcional; só lê)
+python3 fzmac_hw.py plan --profile destino.json            # relatório por componente, sem tocar em disco
+python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs de boot do OpenCore
+```
+
+> [!WARNING]
+> **Esta ferramenta apaga um disco inteiro.** A opção 1 reparticiona o dispositivo escolhido (GPT: `EFI`, `CATREC`, `MACOS`). Discos montados, partições e discos em uso por LVM, RAID, LUKS, ZFS ou bcache são recusados, assim como dispositivos loop/LVM sem `FZ_ALLOW_VIRTUAL=1`, e a gravação só começa depois que você **digita o caminho do dispositivo**. Mesmo assim, confira o dispositivo duas vezes, mantenha backup do que houver no disco de destino e nos discos internos da máquina, e tenha à mão uma opção de boot que funcione. `--hide-nvme` esconde o NVMe interno do macOS durante a instalação para proteger um Linux/Windows já instalado.
+
+---
+
+## Mapa do Repositório
+
+| Caminho | Conteúdo |
+|---|---|
+| [`fzmacinstall.sh`](fzmacinstall.sh) | Instalador interativo (root): proteção de disco, particionamento, gravação com releitura, alternância de menu, relato de issue, teste de boot em VM |
+| [`fzmac_hw.py`](fzmac_hw.py) | `collect` (v3), `plan`, `build`, `validate`, `menu`, `ai-review`; `--identity-from` |
+| [`fzmac_bootdiag.py`](fzmac_bootdiag.py) | `logs` e `ajustar` (`slide`, `ProvideMaxSlide`, `ForceExitBootServices`) |
+| [`fzmac_video_exp.py`](fzmac_video_exp.py) | `make`, `arm`, `remove` do experimento de GPU isolado em `EFI/OCX` |
+| [`fzmac_issue.py`](fzmac_issue.py) | `pack`, `stages`, `warning`: pacote de diagnóstico e issue opcional já preenchida no GitHub (seriais mantidos por padrão, `--mask` para trocá-los) |
+| [`mac/`](mac/) | `fzmac-issue.command` e `fzmac-primeiro-boot.command`, para rodar no macOS instalado (bash 3.2, sem Python nem internet) |
+| [`tests/perfis/`](tests/perfis/) | Perfis de teste: `pop-real`, `walker02-real`, `pv01-real` e os sintéticos `papaimach-b360`, `ryzen-rx580`, `z390-rx580` |
+| [`tests/evidencias/pop-real/`](tests/evidencias/pop-real/) | Evidências do hardware real: 12 logs do OpenCore, tabelas ACPI, perfil, plano e `config.plist` usados |
+| [`tests/evidencias/`](tests/evidencias/) | Capturas do menu, do recovery, do Utilitário de Disco e das etapas da instalação |
+| [`CHANGELOG.md`](CHANGELOG.md) | Histórico de mudanças (formato Keep a Changelog) |
+| [`AGENTS.md`](AGENTS.md) | Regras e comandos de teste para agentes de IA no repositório |
+
+---
+
+## Requisitos
+
+- **Máquina que grava:** Linux com `bash`, `python3` (3.7+, só biblioteca padrão), `sgdisk`, `mkfs.vfat`, `losetup`, `wipefs`, `blockdev`, `udevadm`, `lsblk`, `findmnt`, `sha256sum` e `curl`; acesso de root; acesso à rede para baixar o recovery da Apple, o OpenCore e os kexts (guardados em cache na pasta de trabalho).
+- **Opcional:** `iasl` (`acpica-tools`) para SSDTs sob medida (`SSDT-CPUR-FZ`, `SSDT-I2CSTA-FZ`); `qemu-system-x86_64` para o teste de boot em VM; o SDK `anthropic` do Python e uma credencial para o `ai-review` opcional.
+- **Disco de destino:** o instalador avisa abaixo de 40 GiB para a partição do macOS, o menor tamanho que o projeto testou.
+
+---
+
+## Créditos e Licenças
+
+- **OpenCore**, `ocvalidate`, `macserial`, `macrecovery.py`, `HfsPlus.efi` (OcBinaryData) e os kexts **Lilu**, **VirtualSMC**, **WhateverGreen**, **AppleALC**, **IntelMausi**, **NVMeFix**, **VoodooPS2**, **AppleMCEReporterDisabler**: [acidanthera](https://github.com/acidanthera).
+- Guias da **Dortania**: [OpenCore Install Guide](https://dortania.github.io/OpenCore-Install-Guide/) e [Getting Started With ACPI](https://github.com/dortania/Getting-Started-With-ACPI) (SSDTs prontos).
+- Patches de kernel do **AMD Vanilla**: [AMD-OSX/AMD_Vanilla](https://github.com/AMD-OSX/AMD_Vanilla).
+- **VoodooI2C** e satélites: [VoodooI2C/VoodooI2C](https://github.com/VoodooI2C/VoodooI2C) · **ECEnabler**: [1Revenger1/ECEnabler](https://github.com/1Revenger1/ECEnabler) · **HoRNDIS**: [TomHeaven/HoRNDIS](https://github.com/TomHeaven/HoRNDIS).
+- **RealtekRTL8111**, **LucyRTL8125Ethernet**, **AtherosE2200Ethernet**: [Mieze](https://github.com/Mieze).
+- **KVM-Opencore** (perfil de teste em VM): [thenickdude/KVM-Opencore](https://github.com/thenickdude/KVM-Opencore).
+- Cada componente mantém a sua própria licença; todos são baixados das releases originais na hora do build.
+
+**Licença deste projeto:** [GPL-2.0](LICENSE), como declaram os cabeçalhos dos arquivos-fonte.
+
+---
+
+## Repositórios Relacionados
+
+- [**RLuf/hackintosh-radeon-610m-sequoia**](https://github.com/RLuf/hackintosh-radeon-610m-sequoia): Metal 3D e composição de tela pela GPU na Radeon 610M no macOS Sequoia 15.8.1, no mesmo Lenovo IdeaPad 1 `82X5` que este instalador preparou primeiro. Esse driver fica no repositório dele; o `fzmacinstall` em si continua gerando a 610M com vídeo básico em framebuffer.
+- [**RLuf/fzmacscript**](https://github.com/RLuf/fzmacscript): Mac OS X 10.6 legado em máquinas virtuais no Proxmox VE.

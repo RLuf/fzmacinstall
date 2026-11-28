@@ -1,0 +1,45 @@
+{
+ "id": "lenovo-82x5",
+ "updated": "2026-11-10",
+ "facts": {
+  "source": "perfil fzmac_hw.py collect (v1) + lspci -nn + DMI enviados pelo instalador",
+  "model": "LENOVO 82X5 / IdeaPad 1 15AMN7",
+  "board": "LNVNB161216",
+  "bios": "KSCN35WW (2024-10-25)",
+  "cpu": "AMD Ryzen 5 7520U, família 17h (23), modelo A0h (160), 4 núcleos / 8 threads, AVX2",
+  "gpu": "1002:1506 rev c1 em 04:00.0 (Radeon 610M, Mendocino)",
+  "nvme": "2646:501c em 01:00.0 (Kingston)",
+  "wifi": "10ec:c822 em 02:00.0 (RTL8822CE)",
+  "card_reader": "10ec:522a em 03:00.0 (RTS522A)",
+  "usb_controllers": ["1022:1503 em 04:00.3", "1022:1504 em 04:00.4", "1022:1505 em 05:00.0"],
+  "audio": "codec Realtek ALC257 em 1022:15e3 (04:00.6); HDMI ATI R6xx em 1002:1640 (04:00.1); ACP 1022:15e2 (04:00.5)",
+  "ethernet": "nenhuma",
+  "ram_gb_visivel": 13,
+  "uefi": true,
+  "target_disk": "/dev/sda, SSD Goline 120 GB por USB (informado pelo instalador)"
+ },
+ "inferences_to_confirm": {
+  "gpu_device_path": "PciRoot(0x0)/Pci(0x8,0x1)/Pci(0x0,0x0)  (ponte 00:08.1 -> barramento 04, pela ordem das pontes; confirmar com a cadeia do collect v2)",
+  "nvme_device_path": "PciRoot(0x0)/Pci(0x2,0x2)/Pci(0x0,0x0)  (ponte 00:02.2 -> barramento 01; idem)",
+  "display_core": "DCN 3.1.6 (dcn316 no amdgpu do Linux); de memória, não reconferido nesta sessão"
+ },
+ "unknown": [
+  "CPUs no ACPI: Processor() ou Device(ACPI0007)? (decide SSDT-CPUR)",
+  "Nome/caminho do EC e do dispositivo de bateria no DSDT",
+  "Trackpad: ID ACPI, barramento (I2C-HID atrás de AMDI0010?), e se há fallback PS/2",
+  "Teclado interno é PS/2 (i8042)? layout ABNT2?",
+  "Estado do Secure Boot e opções existentes no setup (IOMMU, Above 4G, Fast Boot)",
+  "Portas USB por controladora (limite de 15) e em qual porta o SSD externo fica",
+  "Resolução nativa do painel",
+  "Hardware de rede disponível para a instalação (adaptador USB-Ethernet e seu chip, Android, nenhum)",
+  "Conteúdo atual do /dev/sda e se precisa de backup"
+ ],
+ "decisions": {
+  "graphics": "sem aceleração em qualquer macOS (KB-0001); só framebuffer GOP, com --allow-fb-only",
+  "macos": "Catalina 10.15.7 primeiro (KB-0012)",
+  "smbios": "iMacPro1,1 (tabela AMD da Dortania); MacBookPro16,3 como teste A/B posterior via --smbios",
+  "network": "KB-0008: A USB-Ethernet RTL8153, B Android+HoRNDIS, C offline UnPlugged",
+  "verdict": "INVIAVEL para macOS acelerado. LIMITADO/DEGRADADO para macOS só com framebuffer, sem garantia de boot: nenhum relato público de Mendocino bare-metal"
+ },
+ "attempts": []
+}

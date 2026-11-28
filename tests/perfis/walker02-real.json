@@ -1,0 +1,152 @@
+{
+ "cpu": {
+  "vendor": "GenuineIntel",
+  "name": "Intel(R) Core(TM) i3-9100F CPU @ 3.60GHz",
+  "family": 6,
+  "model": 158,
+  "stepping": 10,
+  "cores": 4,
+  "threads": 4,
+  "avx": true,
+  "avx2": true,
+  "sse4_2": true,
+  "hypervisor": false
+ },
+ "pci": [
+  {
+   "addr": "0000:00:00.0",
+   "vendor": "8086",
+   "device": "3e1f",
+   "class": "060000"
+  },
+  {
+   "addr": "0000:00:01.0",
+   "vendor": "8086",
+   "device": "1901",
+   "class": "060400"
+  },
+  {
+   "addr": "0000:00:12.0",
+   "vendor": "8086",
+   "device": "a379",
+   "class": "118000"
+  },
+  {
+   "addr": "0000:00:14.0",
+   "vendor": "8086",
+   "device": "a36d",
+   "class": "0c0330"
+  },
+  {
+   "addr": "0000:00:14.1",
+   "vendor": "8086",
+   "device": "a36e",
+   "class": "0c03fe"
+  },
+  {
+   "addr": "0000:00:14.2",
+   "vendor": "8086",
+   "device": "a36f",
+   "class": "050000"
+  },
+  {
+   "addr": "0000:00:16.0",
+   "vendor": "8086",
+   "device": "a360",
+   "class": "078000"
+  },
+  {
+   "addr": "0000:00:17.0",
+   "vendor": "8086",
+   "device": "a352",
+   "class": "010601"
+  },
+  {
+   "addr": "0000:00:1d.0",
+   "vendor": "8086",
+   "device": "a330",
+   "class": "060400"
+  },
+  {
+   "addr": "0000:00:1d.3",
+   "vendor": "8086",
+   "device": "a333",
+   "class": "060400"
+  },
+  {
+   "addr": "0000:00:1f.0",
+   "vendor": "8086",
+   "device": "a306",
+   "class": "060100"
+  },
+  {
+   "addr": "0000:00:1f.3",
+   "vendor": "8086",
+   "device": "a348",
+   "class": "040100"
+  },
+  {
+   "addr": "0000:00:1f.4",
+   "vendor": "8086",
+   "device": "a323",
+   "class": "0c0500"
+  },
+  {
+   "addr": "0000:00:1f.5",
+   "vendor": "8086",
+   "device": "a324",
+   "class": "0c8000"
+  },
+  {
+   "addr": "0000:01:00.0",
+   "vendor": "10de",
+   "device": "1f08",
+   "class": "030000"
+  },
+  {
+   "addr": "0000:01:00.1",
+   "vendor": "10de",
+   "device": "10f9",
+   "class": "040300"
+  },
+  {
+   "addr": "0000:01:00.2",
+   "vendor": "10de",
+   "device": "1ada",
+   "class": "0c0330"
+  },
+  {
+   "addr": "0000:01:00.3",
+   "vendor": "10de",
+   "device": "1adb",
+   "class": "0c8000"
+  },
+  {
+   "addr": "0000:03:00.0",
+   "vendor": "10ec",
+   "device": "8168",
+   "class": "020000"
+  }
+ ],
+ "codecs": [
+  "Nvidia GPU 93 HDMI/DP"
+ ],
+ "nics": [
+  {
+   "iface": "eth0",
+   "mac": "02:00:00:00:00:0d",
+   "pci": "0000:03:00.0"
+  },
+  {
+   "iface": "eth1",
+   "mac": "02:00:00:00:00:0e",
+   "pci": "1-6:1.0"
+  }
+ ],
+ "chassis": 3,
+ "vendor": "INTEL",
+ "product": "H310",
+ "board": "H310",
+ "uefi": true,
+ "mem_gb": 7
+}

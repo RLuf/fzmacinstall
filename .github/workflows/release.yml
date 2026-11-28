@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da versão estável (vN.NN); o GitHub cria a tag no commit escolhido'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag no formato vN.NN
+        run: echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]{2}$' || { echo "tag '$TAG' fora do formato vN.NN" >&2; exit 1; }
+
+      - name: Testes
+        run: |
+          bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command
+          python3 -W error -m py_compile fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_issue.py
+          for p in tests/perfis/*.json; do python3 fzmac_hw.py plan --profile "$p" >/dev/null; done
+
+      - name: Versão do script confere com a tag
+        run: |
+          VER="${TAG#v}"
+          grep -qx "VERSION=$VER" fzmacinstall.sh || { echo "fzmacinstall.sh: VERSION diferente de $VER" >&2; exit 1; }
+
+      - name: Empacotar
+        run: ./tools/package.sh "${TAG}"
+
+      - name: Notas da versão (do CHANGELOG)
+        run: |
+          VER="${TAG#v}"
+          awk -v v="$VER" '
+            index($0, "## [" v "]") == 1 {on=1; next}
+            on && /^## \[/ {exit}
+            on {print}
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "CHANGELOG sem entrada para $VER" >&2; exit 1; fi
+          cat notes.md
+
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" \
+            --title "fzmacinstall $TAG" \
+            --notes-file notes.md
