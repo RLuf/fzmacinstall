@@ -1,0 +1,320 @@
+{
+ "schema": 1,
+ "updated": "2026-11-10",
+ "entries": [
+  {
+   "id": "KB-0001",
+   "file": "entries/0001-gpu-radeon-610m-sem-aceleracao.md",
+   "title": "Radeon 610M (1002:1506, Mendocino) não tem aceleração em nenhum macOS",
+   "status": "aberto-sem-solucao",
+   "tags": [
+    "gpu",
+    "amd",
+    "mendocino",
+    "1002:1506",
+    "nootedred",
+    "framebuffer"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Gerador classifica INVIAVEL: 'APU Radeon 1506: iGPU AMD sem driver no macOS'. Usuário pede para 'resolver no OpenCore'.",
+   "cause": "Não existe driver. NootedRed cobre só Raven/Renoir (GCN5). Issue ChefKissInc/NootedRed#92 (RDNA 1/2 iGPU) aberta, prioridade baixa, esforço alto, marcada como bloqueada em 2026-08-10; o pedido da 610M (#409) foi fechado como duplicata. NootRX é só para dGPU RDNA2. Forks: weachy (exclui RDNA), OscarrWu (README: acrescenta suporte de display DCN 3.1.4 para Phoenix/780M; não cita Mendocino). Mendocino usa outro display core (DCN 3.1.6/dcn316 no amdgpu do Linux; dado de memória, não reconferido). OpenCore injeta kexts e propriedades; não cria driver de GPU.",
+   "fix": "Sem correção. Único modo de subir: framebuffer do firmware (GOP) sem aceleração. Config: NÃO injetar WhateverGreen, NÃO fazer spoof de device-id, DeviceProperties vazio para a GPU, UEFI/Output/ProvideConsoleGop=true, Resolution=Max. Gerador: flag --allow-fb-only (veredito LIMITADO, lista 'degraded').",
+   "result": "Não testado em hardware. Não há relato público de Mendocino bootando macOS bare-metal (busca em 2026-11-10 sem resultado). Fórum AMD-OSX recomenda VM para o 7520U.",
+   "sources": [
+    "https://github.com/ChefKissInc/NootedRed/issues/92",
+    "https://chefkiss.dev/guides/hackintosh/compatibility/",
+    "https://forum.amd-osx.com/threads/help-ryzen-5-7520u.6112/",
+    "https://github.com/weachy/NootedRed/releases",
+    "https://github.com/OscarrWu/NootedRed",
+    "https://dortania.github.io/GPU-Buyers-Guide/"
+   ]
+  },
+  {
+   "id": "KB-0002",
+   "file": "entries/0002-voodoops2-plugins-fora-do-kernel-add.md",
+   "title": "VoodooPS2Controller entra no Kernel/Add sem os PlugIns: teclado e trackpad PS/2 mortos",
+   "status": "corrigido-no-patch",
+   "tags": [
+    "laptop",
+    "teclado",
+    "voodoops2",
+    "kernel-add",
+    "bug-gerador"
+   ],
+   "date": "2026-11-10",
+   "symptom": "EFI gerada lista só VoodooPS2Controller.kext. No instalador do macOS o teclado interno não responde.",
+   "cause": "kext_entry() criava uma entrada por kext de topo. O OpenCore só injeta o que está em Kernel/Add; VoodooPS2Keyboard, VoodooPS2Mouse, VoodooPS2Trackpad e VoodooInput ficam em Contents/PlugIns e precisam de entrada própria.",
+   "fix": "kext_entries(): enumera PlugIns, elimina CFBundleIdentifier duplicado (VoodooInput vem no PS2 e no I2C) e ordena por OSBundleLibraries. validate() acusa 'PlugIn fora do Kernel/Add' e dependência fora de ordem.",
+   "result": "Reproduzido com build real do gerador original (OpenCore 1.0.8, VoodooPS2 2.3.7). Patch validado por ocvalidate; não testado em hardware.",
+   "sources": [
+    "build local em /workspace/out-orig",
+    "https://dortania.github.io/OpenCore-Install-Guide/ktext.html"
+   ]
+  },
+  {
+   "id": "KB-0003",
+   "file": "entries/0003-apfs-mindate-catalina-e-anteriores.md",
+   "title": "UEFI/APFS MinDate/MinVersion = 0 esconde o volume do Catalina (e anteriores) no picker",
+   "status": "corrigido-no-patch",
+   "tags": [
+    "apfs",
+    "catalina",
+    "uefi",
+    "bug-gerador"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Depois da 1ª fase da instalação do Catalina o volume 'macOS Installer'/APFS não aparece no OpenCore; só o recovery em FAT32.",
+   "cause": "Com MinDate/MinVersion=0 o OpenCore só carrega driver APFS do Big Sur em diante (Dortania, seção UEFI>APFS). O SO padrão do gerador é o Catalina.",
+   "fix": "APFS_MIN por versão: 10.13 -> 748077008000000/20180621; 10.14 -> 945275007000000/20190820; 10.15 -> 1412101001000000/20200306 (tabela da Dortania).",
+   "result": "Valores gravados e aprovados pelo ocvalidate. Não testado em hardware.",
+   "sources": [
+    "https://dortania.github.io/OpenCore-Install-Guide/AMD/zen.html#apfs"
+   ]
+  },
+  {
+   "id": "KB-0004",
+   "file": "entries/0004-securebootmodel-smbios-sem-t2.md",
+   "title": "SecureBootModel=Default com SMBIOS sem T2 em 10.13-10.15",
+   "status": "corrigido-no-patch",
+   "tags": [
+    "securebootmodel",
+    "catalina",
+    "intel",
+    "bug-gerador"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Risco de 'OCB: LoadImage failed - Security Violation' em Intel (iMac13,1...iMac19,1) com High Sierra/Mojave/Catalina.",
+   "cause": "Dortania (config.plist/security): em 10.13-10.15, se o SMBIOS não está na lista T2, usar Disabled. 14.4+: Disabled para conseguir atualizar.",
+   "fix": "secure_boot_model(smbios, versão) com tabela T2_MIN. Para esta máquina (iMacPro1,1 + Catalina) continua Default.",
+   "result": "Diferença confirmada em fixture Intel (orig Default -> patch Disabled). Não testado em hardware.",
+   "sources": [
+    "https://dortania.github.io/OpenCore-Install-Guide/config.plist/security.html"
+   ]
+  },
+  {
+   "id": "KB-0005",
+   "file": "entries/0005-booter-quirks-amd.md",
+   "title": "Booter/Quirks de AMD diferentes da tabela Dortania Zen",
+   "status": "corrigido-no-patch",
+   "tags": [
+    "amd",
+    "booter",
+    "quirks"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Gerador usava EnableWriteUnprotector=true, RebuildAppleMemoryMap=false, SyncRuntimePermissions=false para AMD.",
+   "cause": "Ramo AMD caía no padrão genérico. Dortania AMD/zen: EnableWriteUnprotector=NO, RebuildAppleMemoryMap=YES, SyncRuntimePermissions=YES, SetupVirtualMap=YES (pode precisar NO em firmware AMD recente), DevirtualiseMmio=NO.",
+   "fix": "BOOTER_AMD com três conjuntos selecionáveis por --booter: A (tabela), B (alternativa da própria página para firmware OEM sem MAT: EWU=YES, RAMM=NO, SRP=NO), C (A com SetupVirtualMap=NO).",
+   "result": "ocvalidate ok nas três. Qual delas esta máquina aceita: desconhecido até o primeiro boot.",
+   "sources": [
+    "https://dortania.github.io/OpenCore-Install-Guide/AMD/zen.html#booter"
+   ]
+  },
+  {
+   "id": "KB-0006",
+   "file": "entries/0006-alcid-1-invalido-para-alc257.md",
+   "title": "alcid=1 não existe para o ALC257",
+   "status": "corrigido-no-patch",
+   "tags": [
+    "audio",
+    "applealc",
+    "alc257"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Sem áudio depois de instalado, mesmo com AppleALC carregado.",
+   "cause": "Layouts do ALC257 no AppleALC 1.9.8: 11, 18, 86, 96, 97, 99, 100, 101 (lidos do HDAConfigDefault do Info.plist do kext e conferidos com a wiki). Layout 1 não existe.",
+   "fix": "alc_layouts(): o build lê os layouts do kext baixado; se 1 não é válido, usa o menor (11) e grava a lista em fzmac-relatorio.json para testar um por vez.",
+   "result": "Build gera alcid=11. Qual layout dá som nesta placa: desconhecido; microfone interno (DMIC via ACP 1022:15e2) provavelmente não funciona.",
+   "sources": [
+    "https://github.com/acidanthera/AppleALC/wiki/Supported-codecs"
+   ]
+  },
+  {
+   "id": "KB-0007",
+   "file": "entries/0007-github-api-rate-limit-403.md",
+   "title": "build morre com HTTP 403 da API do GitHub",
+   "status": "corrigido-no-patch",
+   "tags": [
+    "download",
+    "github",
+    "robustez"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Traceback urllib.error.HTTPError: HTTP Error 403: Forbidden em latest_asset().",
+   "cause": "API sem token: 60 requisições/hora por IP (NAT/IP compartilhado estoura). Além disso o cache de release e de patches AMD nunca expirava.",
+   "fix": "release_info(): tenta a API (com GITHUB_TOKEN se existir) e cai para /releases/latest (redirect) + /releases/expanded_assets/<tag>. Segue repositório renomeado (1Revenger1/ECEnabler -> averycblack/ECEnabler). TTL de 24 h; sem rede usa o cache com aviso.",
+   "result": "Reproduzido e corrigido neste ambiente (IP com rate limit estourado).",
+   "sources": [
+    "execução local 2026-11-10"
+   ]
+  },
+  {
+   "id": "KB-0008",
+   "file": "entries/0008-rede-rtl8822ce-sem-ethernet.md",
+   "title": "RTL8822CE sem driver estável e máquina sem Ethernet",
+   "status": "caminhos-definidos",
+   "tags": [
+    "rede",
+    "wifi",
+    "rtl8822ce",
+    "10ec:c822",
+    "recovery",
+    "horndis",
+    "unplugged"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Recovery sem internet: 'Reinstall macOS' não baixa nada.",
+   "cause": "Sem driver Apple/Acidanthera para rtw88. Em 2026 surgiram ports experimentais (Airport_RTW88: 10EC:C822 listado mas só RTL8822BE testado, exige Ventura 13.7.7+; Feixiao: rtw88.kext + rtw88ctl, MinKernel 20.0.0; ambos sem binário pronto, compilam em macOS). Vários repositórios 'AirportRTW' idênticos em contas diferentes: não usar sem auditoria. Bluetooth da placa: sem suporte.",
+   "fix": "A) USB-Ethernet RTL8153 (ECM nativo; no Catalina também AX88179). B) Android em USB tethering + HoRNDIS injetado (--tether android; fork TomHeaven rel9.3, mínimo 10.15, testado só em Intel). C) offline: UnPlugged + gibMacOS numa partição exFAT. Wi-Fi no dia a dia: adaptador USB ou os ports experimentais depois de instalado.",
+   "result": "Nenhum caminho testado nesta máquina.",
+   "sources": [
+    "https://github.com/xnoah222/Airport_RTW88",
+    "https://github.com/thegwchr/Feixiao",
+    "https://github.com/TomHeaven/HoRNDIS/releases",
+    "https://github.com/corpnewt/UnPlugged",
+    "https://www.hackintosh-forum.de/forum/thread/47964-ethernet-adapter-bei-recovery-stick-methode/?pageNo=2",
+    "https://www.insanelymac.com/forum/topic/340786-solved-realtek-rtl8153-usb/"
+   ]
+  },
+  {
+   "id": "KB-0009",
+   "file": "entries/0009-trackpad-i2c-em-amd.md",
+   "title": "Trackpad I2C em plataforma AMD",
+   "status": "hipotese",
+   "tags": [
+    "laptop",
+    "trackpad",
+    "i2c",
+    "voodooi2c",
+    "amdi0010"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Trackpad não funciona com VoodooPS2 apenas.",
+   "cause": "Trackpad I2C-HID atrás de controladora AMD (AMDI0010). Até 2.8 o VoodooI2C só tinha controladoras Intel.",
+   "fix": "VoodooI2C 2.9+ tem personalidades AMD0010/AMDI0010/AMDI0510 e o VoodooGPIO tem AMD0030/AMDI0030/AMDI0031 (Info.plist do master). Usar VoodooI2C + VoodooI2CHID (--i2c-hid), em polling primeiro. Confirmar no Linux: modalias com PNP0C50 e dmesg i2c_hid_acpi. Pode exigir SSDT-XOSI; decidir com o DSDT.",
+   "result": "Não testado. Para a instalação: mouse USB.",
+   "sources": [
+    "https://github.com/VoodooI2C/VoodooI2C/blob/master/VoodooI2C/VoodooI2C/Info.plist",
+    "https://forum.amd-osx.com/threads/hello-hellooo.6385/"
+   ]
+  },
+  {
+   "id": "KB-0010",
+   "file": "entries/0010-ssdt-cpur-quando-cpu-e-acpi0007.md",
+   "title": "CPUs declaradas como Device(ACPI0007)",
+   "status": "hipotese",
+   "tags": [
+    "acpi",
+    "ssdt",
+    "cpur",
+    "amd"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Boot para cedo (antes de qualquer kext de terceiros) em firmware AMD recente.",
+   "cause": "macOS só enumera Processor(); firmwares AMD novos declaram Device(ACPI0007). Dortania indica SSDT-CPUR para B550/A520. O pré-compilado referencia \\_SB.PLTF.C000-C00B sem CondRefOf (só protege de C00C em diante): com 8 threads pode não carregar.",
+   "fix": "collect novo lê /sys/bus/acpi/devices (LNXCPU = Processor, ACPI0007 = Device). Se só houver ACPI0007, o gerador cria SSDT-CPUR-FZ sob medida (caminhos e _UID reais) e compila com iasl.",
+   "result": "Geração e compilação testadas com fixture SINTÉTICO. Se esta máquina precisa: desconhecido até coletar.",
+   "sources": [
+    "https://dortania.github.io/Getting-Started-With-ACPI/ssdt-platform.html",
+    "https://github.com/dortania/Getting-Started-With-ACPI/blob/master/extra-files/decompiled/SSDT-CPUR.dsl"
+   ]
+  },
+  {
+   "id": "KB-0011",
+   "file": "entries/0011-build-apagava-out-e-ignorava-veredito.md",
+   "title": "build fazia rmtree de --out sem checar e gerava EFI mesmo com veredito INVIAVEL",
+   "status": "corrigido-no-patch",
+   "tags": [
+    "seguranca",
+    "bug-gerador"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Risco: --out apontado para uma ESP montada apaga outros bootloaders.",
+   "cause": "shutil.rmtree(out) incondicional; build() não consultava plan['verdict'].",
+   "fix": "Marcador .fzmac-build: só apaga pasta criada pelo gerador e nunca um ponto de montagem. build() recusa plano INVIAVEL.",
+   "result": "Testado (pasta alheia preservada).",
+   "sources": [
+    "execução local 2026-11-10"
+   ]
+  },
+  {
+   "id": "KB-0012",
+   "file": "entries/0012-versao-do-macos-para-framebuffer.md",
+   "title": "Qual macOS para rodar sem aceleração neste hardware",
+   "status": "decisao",
+   "tags": [
+    "versao",
+    "catalina",
+    "framebuffer"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Escolha entre Catalina, Big Sur, Monterey e Ventura.",
+   "cause": "CPU não limita (Zen 2 com AVX2; AMD Vanilla cobre 10.13 a 26). O gargalo é desenhar tudo na CPU.",
+   "fix": "Catalina 10.15.7 primeiro: interface mais leve, AX88179 e RTL8153 nativos, HoRNDIS no seu território, iMacPro1,1 com SecureBootModel Default. Custo: sem atualizações de segurança desde 2022 e navegadores atuais abandonando o 10.15. Big Sur/Monterey só como segunda tentativa; Ventura não recomendado sem aceleração.",
+   "result": "Decisão de projeto; revisar após medir o uso real.",
+   "sources": [
+    "https://dortania.github.io/GPU-Buyers-Guide/",
+    "https://forums.macrumors.com/threads/macos-13-ventura-on-unsupported-macs-thread.2346881/page-15"
+   ]
+  },
+  {
+   "id": "KB-0013",
+   "file": "entries/0013-layout-do-disco-externo.md",
+   "title": "Layout do SSD externo que é ao mesmo tempo boot, recovery e destino",
+   "status": "procedimento",
+   "tags": [
+    "disco",
+    "gpt",
+    "esp",
+    "destrutivo"
+   ],
+   "date": "2026-11-10",
+   "symptom": "O disco de 120 GB precisa carregar OpenCore + recovery e receber o macOS.",
+   "cause": "Seguir o UnPlugged/Dortania ao pé da letra (apagar o DISPOSITIVO no Utilitário de Disco) destruiria a ESP do próprio disco.",
+   "fix": "GPT: p1 FAT32 1 GiB tipo EF00 (EFI + com.apple.recovery.boot); p2 tipo AF00 'macOS' (destino); p3 opcional exFAT no fim (offline). No recovery apagar só o VOLUME: diskutil eraseVolume APFS macOS /dev/diskXs2. Antes: sgdisk --backup e confirmação por serial.",
+   "result": "Comandos padrão, não testados aqui (sandbox sem sgdisk/mkfs). Confirmado na documentação do OpenCore (Docs/Configuration.tex): o recovery online vai em com.apple.recovery.boot numa partição FAT32 junto com o OpenCore, e ScanPolicy tem o bit 10 (OC_SCAN_ALLOW_FS_ESP) para a ESP; com ScanPolicy=0 nada é filtrado. Se o recovery não aparecer no picker com EF00, trocar o tipo de p1 para 0700 (layout da Dortania).",
+   "sources": [
+    "https://dortania.github.io/OpenCore-Install-Guide/installer-guide/linux-install.html",
+    "https://github.com/corpnewt/UnPlugged"
+   ]
+  },
+  {
+   "id": "KB-0014",
+   "file": "entries/0014-nootedred-licenca-proibe-uso-com-ia.md",
+   "title": "Licença do NootedRed/NootRX veda uso com IA",
+   "status": "restricao",
+   "tags": [
+    "licenca",
+    "nootedred",
+    "nootrx"
+   ],
+   "date": "2026-11-10",
+   "symptom": "Tentação de automatizar NootedRed para APUs Vega no gerador.",
+   "cause": "O README (ChefKiss Open Knowledge License v1) declara que o trabalho não pode ser usado com inteligência artificial de nenhuma forma.",
+   "fix": "Não baixar, analisar nem integrar NootedRed/NootRX por este instalador. Para APU Vega o gerador continua parando e deixando a decisão ao usuário. Irrelevante para a 610M (sem suporte de qualquer modo).",
+   "result": "Respeitado nesta sessão: só li páginas públicas de status (README, changelog, issues).",
+   "sources": [
+    "https://github.com/ChefKissInc/NootedRed"
+   ]
+  },
+  {
+   "id": "KB-0015",
+   "file": "entries/0015-esconder-nvme-interno-durante-a-instalacao.md",
+   "title": "Proteger o NVMe interno (Linux/Windows do usuário) durante a instalação",
+   "status": "hipotese",
+   "tags": [
+    "seguranca",
+    "nvme",
+    "deviceproperties"
+   ],
+   "date": "2026-11-10",
+   "symptom": "No Utilitário de Disco do recovery o disco interno aparece ao lado do destino; apagar o disco errado é irreversível.",
+   "cause": "IONVMeFamily assume qualquer controladora classe 0x010802.",
+   "fix": "--hide-nvme: DeviceProperties class-code=FFFFFFFF no caminho do NVMe, calculado da cadeia PCI coletada (ex. inferido, a confirmar: PciRoot(0x0)/Pci(0x2,0x2)/Pci(0x0,0x0)).",
+   "result": "Não testado em hardware; validar no recovery com 'diskutil list' ANTES de apagar qualquer coisa.",
+   "sources": [
+    "https://www.tonymacx86.com/threads/disable-nvme-m-2-device.260480/"
+   ]
+  }
+ ]
+}

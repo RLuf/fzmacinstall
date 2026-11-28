@@ -1,0 +1,45 @@
+{
+ "cpu": {
+  "vendor": "AuthenticAMD",
+  "name": "AMD Ryzen 7 5800X",
+  "family": 25,
+  "model": 33,
+  "stepping": 0,
+  "cores": 8,
+  "threads": 16,
+  "hypervisor": false,
+  "avx": true,
+  "avx2": true,
+  "sse4_2": true
+ },
+ "pci": [
+  {
+   "addr": "0000:01:00.0",
+   "vendor": "1002",
+   "device": "67df",
+   "class": "030000"
+  },
+  {
+   "addr": "0000:02:00.0",
+   "vendor": "10ec",
+   "device": "8168",
+   "class": "020000"
+  }
+ ],
+ "codecs": [
+  "Realtek ALC892"
+ ],
+ "nics": [
+  {
+   "iface": "eth0",
+   "mac": "02:00:00:00:00:04",
+   "pci": "x"
+  }
+ ],
+ "chassis": 3,
+ "vendor": "SINTETICO",
+ "product": "ryzen-rx580-sintetico",
+ "board": "-",
+ "uefi": true,
+ "mem_gb": 32
+}

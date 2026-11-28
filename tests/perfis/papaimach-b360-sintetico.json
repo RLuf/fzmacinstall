@@ -1,0 +1,63 @@
+{
+ "cpu": {
+  "vendor": "GenuineIntel",
+  "name": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "family": 6,
+  "model": 158,
+  "stepping": 10,
+  "cores": 6,
+  "threads": 12,
+  "hypervisor": false,
+  "avx": true,
+  "avx2": true,
+  "sse4_2": true
+ },
+ "pci": [
+  {
+   "addr": "0000:00:02.0",
+   "vendor": "8086",
+   "device": "3e92",
+   "class": "030000"
+  },
+  {
+   "addr": "0000:02:00.0",
+   "vendor": "10de",
+   "device": "2584",
+   "class": "030000"
+  },
+  {
+   "addr": "0000:00:1f.0",
+   "vendor": "8086",
+   "device": "a308",
+   "class": "060100"
+  },
+  {
+   "addr": "0000:00:1f.6",
+   "vendor": "8086",
+   "device": "15bc",
+   "class": "020000"
+  },
+  {
+   "addr": "0000:01:00.0",
+   "vendor": "1e4b",
+   "device": "1602",
+   "class": "010802"
+  }
+ ],
+ "codecs": [
+  "Realtek ALC892"
+ ],
+ "nics": [
+  {
+   "iface": "eth0",
+   "mac": "02:00:00:00:00:04",
+   "pci": "x"
+  }
+ ],
+ "chassis": 3,
+ "vendor": "SINTETICO",
+ "product": "papaimach-b360-sintetico",
+ "board": "-",
+ "uefi": true,
+ "mem_gb": 32
+}

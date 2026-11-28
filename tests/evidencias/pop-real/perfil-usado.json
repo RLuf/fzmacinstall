@@ -1,0 +1,1429 @@
+{
+ "collector": 2,
+ "acpi": [
+  {
+   "hid": "ACPI0003",
+   "path": "\\_SB_.PCI0.LPC0.ACAD",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:ACPI0003:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C000",
+   "uid": "0",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C001",
+   "uid": "1",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C002",
+   "uid": "2",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C003",
+   "uid": "3",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C004",
+   "uid": "4",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C005",
+   "uid": "5",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C006",
+   "uid": "6",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C007",
+   "uid": "7",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C008",
+   "uid": "8",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C009",
+   "uid": "9",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C00A",
+   "uid": "10",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C00B",
+   "uid": "11",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C00C",
+   "uid": "12",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C00D",
+   "uid": "13",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C00E",
+   "uid": "14",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI0007",
+   "path": "\\_SB_.PLTF.C00F",
+   "uid": "15",
+   "status": "",
+   "modalias": "acpi:ACPI0007:"
+  },
+  {
+   "hid": "ACPI000C",
+   "path": "\\_SB_.APAD",
+   "uid": "",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "ACPI0010",
+   "path": "\\_SB_.PLTF",
+   "uid": "1",
+   "status": "",
+   "modalias": "acpi:ACPI0010:PNP0A05:"
+  },
+  {
+   "hid": "AMDI0007",
+   "path": "\\_SB_.PEP_",
+   "uid": "1",
+   "status": "15",
+   "modalias": "acpi:AMDI0007:PNP0D80:"
+  },
+  {
+   "hid": "AMDI0010",
+   "path": "\\_SB_.I2CA",
+   "uid": "0",
+   "status": "15",
+   "modalias": "acpi:AMDI0010:"
+  },
+  {
+   "hid": "AMDI0010",
+   "path": "\\_SB_.I2CB",
+   "uid": "1",
+   "status": "15",
+   "modalias": "acpi:AMDI0010:"
+  },
+  {
+   "hid": "AMDI0010",
+   "path": "\\_SB_.I2CC",
+   "uid": "2",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0010",
+   "path": "\\_SB_.I2CD",
+   "uid": "3",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0015",
+   "path": "\\_SB_.I3CA",
+   "uid": "0",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0015",
+   "path": "\\_SB_.I3CB",
+   "uid": "1",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0015",
+   "path": "\\_SB_.I3CD",
+   "uid": "3",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0016",
+   "path": "\\_SB_.I3CC",
+   "uid": "2",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0020",
+   "path": "\\_SB_.FUR0",
+   "uid": "0",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0020",
+   "path": "\\_SB_.FUR1",
+   "uid": "1",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0020",
+   "path": "\\_SB_.FUR2",
+   "uid": "2",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0020",
+   "path": "\\_SB_.FUR3",
+   "uid": "3",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0020",
+   "path": "\\_SB_.FUR4",
+   "uid": "4",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0030",
+   "path": "\\_SB_.GPIO",
+   "uid": "0",
+   "status": "15",
+   "modalias": "acpi:AMDI0030:AMDI0030:"
+  },
+  {
+   "hid": "AMDI0060",
+   "path": "\\_SB_.HFP1",
+   "uid": "0",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0063",
+   "path": "\\_SB_.HID0",
+   "uid": "0",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "AMDI0063",
+   "path": "\\_SB_.HID2",
+   "uid": "2",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "CRQ1080",
+   "path": "\\_SB_.I2CA.TPDB",
+   "uid": "2",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "ELAN06FA",
+   "path": "\\_SB_.I2CA.TPDD",
+   "uid": "4",
+   "status": "15",
+   "modalias": "acpi:ELAN06FA:PNP0C50:"
+  },
+  {
+   "hid": "FTCS0038",
+   "path": "\\_SB_.I2CA.TPDA",
+   "uid": "1",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "FUJ7401",
+   "path": "\\_SB_.PCI0.LPC0.KBC0",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:FUJ7401:PNP0303:"
+  },
+  {
+   "hid": "GTCH7503",
+   "path": "\\_SB_.I2CB.TPN1",
+   "uid": "1",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "IDEA2004",
+   "path": "\\_SB_.PCI0.LPC0.EC0_.VPC0.ITSD",
+   "uid": "",
+   "status": "15",
+   "modalias": "acpi:IDEA2004:"
+  },
+  {
+   "hid": "LHK2019",
+   "path": "\\_SB_.HKDV",
+   "uid": "0",
+   "status": "15",
+   "modalias": "acpi:LHK2019:"
+  },
+  {
+   "hid": "LNXPOWER",
+   "path": "\\_SB_.PCI0.GPP1.P0NV",
+   "uid": "",
+   "status": "1",
+   "modalias": "acpi:LNXPOWER:"
+  },
+  {
+   "hid": "LNXPOWER",
+   "path": "\\_SB_.PCI0.GPP2.WLAN.PRWL",
+   "uid": "",
+   "status": "0",
+   "modalias": "acpi:LNXPOWER:"
+  },
+  {
+   "hid": "LNXPOWER",
+   "path": "\\_SB_.PCI0.GP17.PWRS",
+   "uid": "",
+   "status": "1",
+   "modalias": "acpi:LNXPOWER:"
+  },
+  {
+   "hid": "LNXPOWER",
+   "path": "\\_SB_.PCI0.GP17.VGA_.PWRS",
+   "uid": "",
+   "status": "1",
+   "modalias": ""
+  },
+  {
+   "hid": "LNXPOWER",
+   "path": "\\_SB_.PCI0.GP17.ACP_.PWRS",
+   "uid": "",
+   "status": "1",
+   "modalias": "acpi:LNXPOWER:"
+  },
+  {
+   "hid": "LNXPOWER",
+   "path": "\\_SB_.PCI0.GP17.AZAL.PWRS",
+   "uid": "",
+   "status": "1",
+   "modalias": "acpi:LNXPOWER:"
+  },
+  {
+   "hid": "LNXPOWER",
+   "path": "\\_SB_.PCI0.GP17.HDAU.PWRS",
+   "uid": "",
+   "status": "1",
+   "modalias": "acpi:LNXPOWER:"
+  },
+  {
+   "hid": "LNXPOWER",
+   "path": "\\_SB_.PCI0.GP17.XHC0.PWRS",
+   "uid": "",
+   "status": "1",
+   "modalias": "acpi:LNXPOWER:"
+  },
+  {
+   "hid": "LNXPOWER",
+   "path": "\\_SB_.PCI0.GP17.XHC0.RHUB.PRT2.PRBT",
+   "uid": "",
+   "status": "0",
+   "modalias": "acpi:LNXPOWER:"
+  },
+  {
+   "hid": "LNXPOWER",
+   "path": "\\_SB_.PCI0.GP17.XHC1.PWRS",
+   "uid": "",
+   "status": "1",
+   "modalias": "acpi:LNXPOWER:"
+  },
+  {
+   "hid": "LNXPOWER",
+   "path": "\\_SB_.PCI0.GP19.XHC2.PWRS",
+   "uid": "",
+   "status": "1",
+   "modalias": "acpi:LNXPOWER:"
+  },
+  {
+   "hid": "LNXSYBUS",
+   "path": "\\_SB_",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:LNXSYBUS:"
+  },
+  {
+   "hid": "LNXSYBUS",
+   "path": "\\_TZ_",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:LNXSYBUS:"
+  },
+  {
+   "hid": "LNXSYSTM",
+   "path": "\\",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:LNXSYSTM:"
+  },
+  {
+   "hid": "LNXTHERM",
+   "path": "\\_TZ_.TZ01",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:LNXTHERM:"
+  },
+  {
+   "hid": "LNXVIDEO",
+   "path": "\\_SB_.PCI0.GP17.VGA_",
+   "uid": "",
+   "status": "15",
+   "modalias": "acpi:LNXVIDEO:"
+  },
+  {
+   "hid": "MSFT0101",
+   "path": "\\_SB_.TPM2",
+   "uid": "",
+   "status": "15",
+   "modalias": "acpi:MSFT0101:MSFT0101:"
+  },
+  {
+   "hid": "PNP0000",
+   "path": "\\_SB_.PCI0.LPC0.PIC_",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:PNP0000:"
+  },
+  {
+   "hid": "PNP0100",
+   "path": "\\_SB_.PCI0.LPC0.TMR_",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:PNP0100:"
+  },
+  {
+   "hid": "PNP0103",
+   "path": "\\_SB_.PCI0.HPET",
+   "uid": "",
+   "status": "15",
+   "modalias": "acpi:PNP0103:"
+  },
+  {
+   "hid": "PNP0200",
+   "path": "\\_SB_.PCI0.LPC0.DMAC",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:PNP0200:"
+  },
+  {
+   "hid": "PNP0500",
+   "path": "\\_SB_.PCI0.UAR1",
+   "uid": "1",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "PNP0500",
+   "path": "\\_SB_.PCI0.UAR2",
+   "uid": "2",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "PNP0500",
+   "path": "\\_SB_.PCI0.UAR3",
+   "uid": "3",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "PNP0500",
+   "path": "\\_SB_.PCI0.UAR4",
+   "uid": "4",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "PNP0800",
+   "path": "\\_SB_.PCI0.LPC0.SPKR",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:PNP0800:"
+  },
+  {
+   "hid": "PNP0A08",
+   "path": "\\_SB_.PCI0",
+   "uid": "1",
+   "status": "",
+   "modalias": "acpi:PNP0A08:PNP0A03:"
+  },
+  {
+   "hid": "PNP0B00",
+   "path": "\\_SB_.PCI0.LPC0.RTC_",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:PNP0B00:"
+  },
+  {
+   "hid": "PNP0C01",
+   "path": "\\_SB_.PCI0.LPC0.MEM_",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:PNP0C01:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.PCI0.MEMR",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.PCI0.LPC0.SYSR",
+   "uid": "1",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0",
+   "uid": "144",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0.ABR0",
+   "uid": "128",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0.ABR1",
+   "uid": "129",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0.ABR2",
+   "uid": "130",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0.ABR3",
+   "uid": "131",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0.ABR4",
+   "uid": "132",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0.ABR5",
+   "uid": "133",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0.ABR6",
+   "uid": "134",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0.ABR7",
+   "uid": "135",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0.ABR8",
+   "uid": "136",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0.ABR9",
+   "uid": "137",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C02",
+   "path": "\\_SB_.AWR0.ABRA",
+   "uid": "138",
+   "status": "",
+   "modalias": "acpi:PNP0C02:"
+  },
+  {
+   "hid": "PNP0C04",
+   "path": "\\_SB_.PCI0.LPC0.COPR",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:PNP0C04:"
+  },
+  {
+   "hid": "PNP0C09",
+   "path": "\\_SB_.PCI0.LPC0.EC0_",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:PNP0C09:"
+  },
+  {
+   "hid": "PNP0C0A",
+   "path": "\\_SB_.PCI0.LPC0.BAT1",
+   "uid": "0",
+   "status": "31",
+   "modalias": "acpi:PNP0C0A:"
+  },
+  {
+   "hid": "PNP0C0C",
+   "path": "\\_SB_.PWRB",
+   "uid": "",
+   "status": "11",
+   "modalias": "acpi:PNP0C0C:"
+  },
+  {
+   "hid": "PNP0C0D",
+   "path": "\\_SB_.LID_",
+   "uid": "",
+   "status": "",
+   "modalias": "acpi:PNP0C0D:"
+  },
+  {
+   "hid": "PNP0C0F",
+   "path": "\\_SB_.LNKA",
+   "uid": "1",
+   "status": "9",
+   "modalias": "acpi:PNP0C0F:"
+  },
+  {
+   "hid": "PNP0C0F",
+   "path": "\\_SB_.LNKB",
+   "uid": "2",
+   "status": "9",
+   "modalias": "acpi:PNP0C0F:"
+  },
+  {
+   "hid": "PNP0C0F",
+   "path": "\\_SB_.LNKC",
+   "uid": "3",
+   "status": "9",
+   "modalias": "acpi:PNP0C0F:"
+  },
+  {
+   "hid": "PNP0C0F",
+   "path": "\\_SB_.LNKD",
+   "uid": "4",
+   "status": "9",
+   "modalias": "acpi:PNP0C0F:"
+  },
+  {
+   "hid": "PNP0C0F",
+   "path": "\\_SB_.LNKE",
+   "uid": "5",
+   "status": "9",
+   "modalias": "acpi:PNP0C0F:"
+  },
+  {
+   "hid": "PNP0C0F",
+   "path": "\\_SB_.LNKF",
+   "uid": "6",
+   "status": "9",
+   "modalias": "acpi:PNP0C0F:"
+  },
+  {
+   "hid": "PNP0C0F",
+   "path": "\\_SB_.LNKG",
+   "uid": "7",
+   "status": "9",
+   "modalias": "acpi:PNP0C0F:"
+  },
+  {
+   "hid": "PNP0C0F",
+   "path": "\\_SB_.LNKH",
+   "uid": "8",
+   "status": "9",
+   "modalias": "acpi:PNP0C0F:"
+  },
+  {
+   "hid": "PNP0C14",
+   "path": "\\_SB_.WMI4",
+   "uid": "WBAT",
+   "status": "",
+   "modalias": "acpi:PNP0C14:"
+  },
+  {
+   "hid": "PNP0C14",
+   "path": "\\_SB_.WMIU",
+   "uid": "LSK20",
+   "status": "",
+   "modalias": "acpi:PNP0C14:"
+  },
+  {
+   "hid": "QCOM6390",
+   "path": "\\_SB_.PCI0.GPP2.BTH0",
+   "uid": "",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "RAYD0001",
+   "path": "\\_SB_.I2CB.TPN2",
+   "uid": "1",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "SYNA2BA6",
+   "path": "\\_SB_.I2CA.TPDC",
+   "uid": "3",
+   "status": "0",
+   "modalias": ""
+  },
+  {
+   "hid": "VPC2004",
+   "path": "\\_SB_.PCI0.LPC0.EC0_.VPC0",
+   "uid": "0",
+   "status": "15",
+   "modalias": "acpi:VPC2004:"
+  }
+ ],
+ "input": [
+  {
+   "bus": "0019",
+   "name": "Power Button",
+   "phys": "PNP0C0C/button/input0"
+  },
+  {
+   "bus": "0019",
+   "name": "Lid Switch",
+   "phys": "PNP0C0D/button/input0"
+  },
+  {
+   "bus": "0011",
+   "name": "AT Translated Set 2 keyboard",
+   "phys": "isa0060/serio0/input0"
+  },
+  {
+   "bus": "0019",
+   "name": "Video Bus",
+   "phys": "LNXVIDEO/video/input0"
+  },
+  {
+   "bus": "0019",
+   "name": "Ideapad extra buttons",
+   "phys": "ideapad/input0"
+  },
+  {
+   "bus": "0010",
+   "name": "PC Speaker",
+   "phys": "isa0061/input0"
+  },
+  {
+   "bus": "0000",
+   "name": "HD-Audio Generic HDMI/DP,pcm=3",
+   "phys": "ALSA"
+  },
+  {
+   "bus": "0018",
+   "name": "ELAN06FA:00 04F3:31BE Mouse",
+   "phys": "i2c-ELAN06FA:00"
+  },
+  {
+   "bus": "0018",
+   "name": "ELAN06FA:00 04F3:31BE Touchpad",
+   "phys": "i2c-ELAN06FA:00"
+  },
+  {
+   "bus": "0000",
+   "name": "HD-Audio Generic Mic",
+   "phys": "ALSA"
+  },
+  {
+   "bus": "0000",
+   "name": "HD-Audio Generic Headphone",
+   "phys": "ALSA"
+  },
+  {
+   "bus": "0005",
+   "name": "Logitech Pebble Mouse",
+   "phys": "02:00:00:00:00:01"
+  },
+  {
+   "bus": "0005",
+   "name": "02:00:00:00:00:02",
+   "phys": ""
+  }
+ ],
+ "usb_hubs": [
+  {
+   "bus": "usb1",
+   "speed": "480",
+   "maxchild": "2",
+   "pci": "0000:04:00.3",
+   "ports": [
+    {
+     "port": "usb1-port1",
+     "connect_type": "hotplug",
+     "peer": "usb2-port1"
+    },
+    {
+     "port": "usb1-port2",
+     "connect_type": "hardwired",
+     "peer": ""
+    }
+   ]
+  },
+  {
+   "bus": "usb2",
+   "speed": "10000",
+   "maxchild": "1",
+   "pci": "0000:04:00.3",
+   "ports": [
+    {
+     "port": "usb2-port1",
+     "connect_type": "hotplug",
+     "peer": "usb1-port1"
+    }
+   ]
+  },
+  {
+   "bus": "usb3",
+   "speed": "480",
+   "maxchild": "3",
+   "pci": "0000:04:00.4",
+   "ports": [
+    {
+     "port": "usb3-port1",
+     "connect_type": "hotplug",
+     "peer": ""
+    },
+    {
+     "port": "usb3-port2",
+     "connect_type": "hotplug",
+     "peer": "usb4-port2"
+    },
+    {
+     "port": "usb3-port3",
+     "connect_type": "not used",
+     "peer": "usb4-port1"
+    }
+   ]
+  },
+  {
+   "bus": "usb4",
+   "speed": "10000",
+   "maxchild": "2",
+   "pci": "0000:04:00.4",
+   "ports": [
+    {
+     "port": "usb4-port1",
+     "connect_type": "not used",
+     "peer": "usb3-port3"
+    },
+    {
+     "port": "usb4-port2",
+     "connect_type": "hotplug",
+     "peer": "usb3-port2"
+    }
+   ]
+  },
+  {
+   "bus": "usb5",
+   "speed": "480",
+   "maxchild": "1",
+   "pci": "0000:05:00.0",
+   "ports": [
+    {
+     "port": "usb5-port1",
+     "connect_type": "hardwired",
+     "peer": ""
+    }
+   ]
+  },
+  {
+   "bus": "usb6",
+   "speed": "5000",
+   "maxchild": "0",
+   "pci": "0000:05:00.0",
+   "ports": []
+  }
+ ],
+ "usb_devices": [
+  {
+   "path": "1-2",
+   "id": "0bda:c123",
+   "product": "Bluetooth Radio",
+   "speed": "12",
+   "removable": "fixed"
+  },
+  {
+   "path": "3-1",
+   "id": "152d:0562",
+   "product": "USB3.0  Super Speed",
+   "speed": "480",
+   "removable": "removable"
+  }
+ ],
+ "codec_ids": [
+  {
+   "name": "ATI R6xx HDMI",
+   "vendor_id": "0x1002aa01"
+  },
+  {
+   "name": "Realtek ALC257",
+   "vendor_id": "0x10ec0257"
+  }
+ ],
+ "displays": [
+  {
+   "name": "card0-DP-1",
+   "status": "disconnected",
+   "mode": ""
+  },
+  {
+   "name": "card0-DP-2",
+   "status": "disconnected",
+   "mode": ""
+  },
+  {
+   "name": "card0-HDMI-A-1",
+   "status": "disconnected",
+   "mode": ""
+  },
+  {
+   "name": "card0-eDP-1",
+   "status": "connected",
+   "mode": "1366x768"
+  }
+ ],
+ "secure_boot": false,
+ "kbd_layout": "br",
+ "lang": "pt_BR.UTF-8",
+ "acpi_tables": [
+  "APIC",
+  "BGRT",
+  "BOOT",
+  "CDIT",
+  "CRAT",
+  "DSDT",
+  "FACP",
+  "FACS",
+  "FPDT",
+  "HPET",
+  "IVRS",
+  "MCFG",
+  "SLIC",
+  "SSDT1",
+  "SSDT10",
+  "SSDT11",
+  "SSDT12",
+  "SSDT13",
+  "SSDT14",
+  "SSDT15",
+  "SSDT16",
+  "SSDT17",
+  "SSDT18",
+  "SSDT19",
+  "SSDT2",
+  "SSDT20",
+  "SSDT21",
+  "SSDT22",
+  "SSDT3",
+  "SSDT4",
+  "SSDT5",
+  "SSDT6",
+  "SSDT7",
+  "SSDT8",
+  "SSDT9",
+  "TPM2",
+  "UEFI",
+  "VFCT",
+  "WSMT",
+  "data",
+  "dynamic"
+ ],
+ "battery": [
+  "BAT1"
+ ],
+ "bios": {
+  "version": "KSCN35WW",
+  "date": "10/25/2024",
+  "product_version": "LENOVO IDEAPAD 1 15AMN7"
+ },
+ "cpu": {
+  "vendor": "AuthenticAMD",
+  "name": "AMD Ryzen 5 7520U with Radeon Graphics",
+  "family": 23,
+  "model": 160,
+  "stepping": 0,
+  "cores": 4,
+  "threads": 8,
+  "avx": true,
+  "avx2": true,
+  "sse4_2": true,
+  "hypervisor": false
+ },
+ "pci": [
+  {
+   "addr": "0000:00:00.0",
+   "vendor": "1022",
+   "device": "14b5",
+   "class": "060000",
+   "subsys": "17aa:3813",
+   "chain": [
+    "00:00.0"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:00.2",
+   "vendor": "1022",
+   "device": "14b6",
+   "class": "080600",
+   "subsys": "17aa:3811",
+   "chain": [
+    "00:00.2"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:01.0",
+   "vendor": "1022",
+   "device": "14b7",
+   "class": "060000",
+   "subsys": "0000:0000",
+   "chain": [
+    "00:01.0"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:02.0",
+   "vendor": "1022",
+   "device": "14b7",
+   "class": "060000",
+   "subsys": "0000:0000",
+   "chain": [
+    "00:02.0"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:02.2",
+   "vendor": "1022",
+   "device": "14ba",
+   "class": "060400",
+   "subsys": "1022:1453",
+   "chain": [
+    "00:02.2"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GPP1"
+  },
+  {
+   "addr": "0000:00:02.3",
+   "vendor": "1022",
+   "device": "14ba",
+   "class": "060400",
+   "subsys": "1022:1453",
+   "chain": [
+    "00:02.3"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GPP2"
+  },
+  {
+   "addr": "0000:00:02.4",
+   "vendor": "1022",
+   "device": "14ba",
+   "class": "060400",
+   "subsys": "1022:1453",
+   "chain": [
+    "00:02.4"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GPP3"
+  },
+  {
+   "addr": "0000:00:08.0",
+   "vendor": "1022",
+   "device": "14b7",
+   "class": "060000",
+   "subsys": "0000:0000",
+   "chain": [
+    "00:08.0"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:08.1",
+   "vendor": "1022",
+   "device": "14b9",
+   "class": "060400",
+   "subsys": "1022:14b9",
+   "chain": [
+    "00:08.1"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GP17"
+  },
+  {
+   "addr": "0000:00:08.3",
+   "vendor": "1022",
+   "device": "14b9",
+   "class": "060400",
+   "subsys": "1022:14b9",
+   "chain": [
+    "00:08.3"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GP19"
+  },
+  {
+   "addr": "0000:00:14.0",
+   "vendor": "1022",
+   "device": "790b",
+   "class": "0c0500",
+   "subsys": "17aa:3878",
+   "chain": [
+    "00:14.0"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.SMBS"
+  },
+  {
+   "addr": "0000:00:14.3",
+   "vendor": "1022",
+   "device": "790e",
+   "class": "060100",
+   "subsys": "1022:790e",
+   "chain": [
+    "00:14.3"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.LPC0"
+  },
+  {
+   "addr": "0000:00:18.0",
+   "vendor": "1022",
+   "device": "1724",
+   "class": "060000",
+   "subsys": "0000:0000",
+   "chain": [
+    "00:18.0"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:18.1",
+   "vendor": "1022",
+   "device": "1725",
+   "class": "060000",
+   "subsys": "0000:0000",
+   "chain": [
+    "00:18.1"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:18.2",
+   "vendor": "1022",
+   "device": "1726",
+   "class": "060000",
+   "subsys": "0000:0000",
+   "chain": [
+    "00:18.2"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:18.3",
+   "vendor": "1022",
+   "device": "1727",
+   "class": "060000",
+   "subsys": "0000:0000",
+   "chain": [
+    "00:18.3"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:18.4",
+   "vendor": "1022",
+   "device": "1728",
+   "class": "060000",
+   "subsys": "0000:0000",
+   "chain": [
+    "00:18.4"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:18.5",
+   "vendor": "1022",
+   "device": "1729",
+   "class": "060000",
+   "subsys": "0000:0000",
+   "chain": [
+    "00:18.5"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:18.6",
+   "vendor": "1022",
+   "device": "172a",
+   "class": "060000",
+   "subsys": "0000:0000",
+   "chain": [
+    "00:18.6"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:00:18.7",
+   "vendor": "1022",
+   "device": "172b",
+   "class": "060000",
+   "subsys": "0000:0000",
+   "chain": [
+    "00:18.7"
+   ],
+   "root_uid": "1",
+   "acpi_path": ""
+  },
+  {
+   "addr": "0000:01:00.0",
+   "vendor": "2646",
+   "device": "501c",
+   "class": "010802",
+   "subsys": "2646:501c",
+   "chain": [
+    "00:02.2",
+    "01:00.0"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GPP1.NVME"
+  },
+  {
+   "addr": "0000:02:00.0",
+   "vendor": "10ec",
+   "device": "c822",
+   "class": "028000",
+   "subsys": "17aa:c123",
+   "chain": [
+    "00:02.3",
+    "02:00.0"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GPP2.WLAN"
+  },
+  {
+   "addr": "0000:03:00.0",
+   "vendor": "10ec",
+   "device": "522a",
+   "class": "ff0000",
+   "subsys": "10ec:522a",
+   "chain": [
+    "00:02.4",
+    "03:00.0"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GPP3.DEV0"
+  },
+  {
+   "addr": "0000:04:00.0",
+   "vendor": "1002",
+   "device": "1506",
+   "class": "030000",
+   "subsys": "17aa:380e",
+   "chain": [
+    "00:08.1",
+    "04:00.0"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GP17.VGA_"
+  },
+  {
+   "addr": "0000:04:00.1",
+   "vendor": "1002",
+   "device": "1640",
+   "class": "040300",
+   "subsys": "17aa:3812",
+   "chain": [
+    "00:08.1",
+    "04:00.1"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GP17.HDAU"
+  },
+  {
+   "addr": "0000:04:00.2",
+   "vendor": "1022",
+   "device": "1649",
+   "class": "108000",
+   "subsys": "17aa:382c",
+   "chain": [
+    "00:08.1",
+    "04:00.2"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GP17.PSP_"
+  },
+  {
+   "addr": "0000:04:00.3",
+   "vendor": "1022",
+   "device": "1503",
+   "class": "0c0330",
+   "subsys": "17aa:3809",
+   "chain": [
+    "00:08.1",
+    "04:00.3"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GP17.XHC0"
+  },
+  {
+   "addr": "0000:04:00.4",
+   "vendor": "1022",
+   "device": "1504",
+   "class": "0c0330",
+   "subsys": "17aa:380a",
+   "chain": [
+    "00:08.1",
+    "04:00.4"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GP17.XHC1"
+  },
+  {
+   "addr": "0000:04:00.5",
+   "vendor": "1022",
+   "device": "15e2",
+   "class": "048000",
+   "subsys": "17aa:3862",
+   "chain": [
+    "00:08.1",
+    "04:00.5"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GP17.ACP_"
+  },
+  {
+   "addr": "0000:04:00.6",
+   "vendor": "1022",
+   "device": "15e3",
+   "class": "040300",
+   "subsys": "17aa:3860",
+   "chain": [
+    "00:08.1",
+    "04:00.6"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GP17.AZAL"
+  },
+  {
+   "addr": "0000:05:00.0",
+   "vendor": "1022",
+   "device": "1505",
+   "class": "0c0330",
+   "subsys": "17aa:380b",
+   "chain": [
+    "00:08.3",
+    "05:00.0"
+   ],
+   "root_uid": "1",
+   "acpi_path": "\\_SB_.PCI0.GP19.XHC2"
+  }
+ ],
+ "codecs": [
+  "ATI R6xx HDMI",
+  "Realtek ALC257"
+ ],
+ "nics": [
+  {
+   "iface": "wlp2s0",
+   "mac": "02:00:00:00:00:03",
+   "pci": "0000:02:00.0"
+  }
+ ],
+ "chassis": 10,
+ "vendor": "LENOVO",
+ "product": "82X5",
+ "board": "LNVNB161216",
+ "uefi": true,
+ "mem_gb": 13,
+ "acpi_dump": {
+  "dir": "/var/tmp/fzmacinstall/acpi",
+  "tables": 39
+ }
+}

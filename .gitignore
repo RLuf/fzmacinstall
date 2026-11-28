@@ -1,0 +1,27 @@
+# imagens de teste e cache local (27 GB)
+lab/
+*.img
+*.dmg
+__pycache__/
+*.pyc
+*.antes-agente
+.env
+*.key
+
+# historico local - nunca versionar
+archived/
+archive/
+arquivado*/
+historico/
+histórico/
+_archive*/
+
+# pasta de trabalho dos agentes (cópias, VMs e downloads; centenas de MB)
+agente/logs/*/trabalho/
+
+# pacotes gerados por tools/package.sh
+dist/
+
+# metadados do macOS gravados em volumes FAT/exFAT
+._*
+.DS_Store

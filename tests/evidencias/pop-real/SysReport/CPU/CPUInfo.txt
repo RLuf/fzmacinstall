@@ -1,0 +1,50 @@
+CPU BrandString: AMD Ryzen 5 7520U with Radeon Graphics         
+MicrocodeRevision: 0x00000000
+Virtualization 0
+CPUID 008A0F00 00080800 7EF8320B 178BFBFF
+ExtSigEcx 75C237FF
+ExtSigEdx 2FD3FBFF
+Type 0x00
+Family 0x0F
+Model 0xA0
+ExtModel 0x0A
+ExtFamily 0x08
+Stepping 0x00
+Features 0x7EF8320B178BFBFF
+ExtFeatures 0x75C237FF2FD3FBFF
+Signature 0x008A0F00
+Brand 0x00
+AppleProcessorType 0x0F01
+CstConfigLock 0
+CpuGeneration 0
+MaxId 0x00000010
+MaxExtId 0x80000020
+PackageCount 1
+CoreCount 4
+ThreadCount 8
+ExternalClock 100
+ARTFrequency 0
+CPUFrequency 2794753753
+CPUFrequencyFromTSC 2794753753
+CPUFrequencyFromART 0
+TscAdjust 0
+CPUFrequencyFromApple 0
+CPUFrequencyFromVMT 0
+FSBFrequency 99812634
+
+CPU00:
+
+CPU01:
+
+CPU02:
+
+CPU03:
+
+CPU04:
+
+CPU05:
+
+CPU06:
+
+CPU07:
+
