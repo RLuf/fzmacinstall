@@ -15,6 +15,11 @@ permissions:
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
+# dois disparos da mesma tag não publicam duas vezes
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-24.04
