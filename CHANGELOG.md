@@ -4,6 +4,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Não lançado]
 
+## [1.11] - 2026-12-13
+
+Instalação ao lado de outro sistema, no espaço livre do disco, e versão exata do Sequoia.
+
+*English:* option 6 adds `CATREC` + `MACOS` in the free space of a GPT disk that already holds another system, without touching existing partitions (GPT backed up first, old entries checked afterwards); `mac/fzmac-sequoia.command` installs an exact Sequoia version (default 15.8.3) from a running macOS.
+
+### Added
+- Opção 6 do menu (`mode_free`): cria só partições novas (`CATREC` FAT32 com o recovery do Sequoia e `MACOS` sem formato) no maior trecho livre de um disco GPT em uso, sem apagar, mover ou alterar as partições existentes nem a partição EFI; cópia da GPT com `sgdisk --backup` antes de gravar, confirmação digitando o caminho, conferência de que as entradas antigas não mudaram, `sgdisk -v` e releitura do `BaseSystem.dmg`.
+- `mac/fzmac-sequoia.command`: num macOS que já roda, confere se a Apple oferece a versão (`softwareupdate --list-full-installers`), baixa o instalador completo (`--fetch-full-installer --full-installer-version`, padrão `15.8.3`), formata só a partição digitada em APFS `Apple` e abre o instalador.
+- `SEQUOIA_BOARD` (`Mac-7BA5B2D9E42DDD94`, guia da Dortania) como board-ID padrão do recovery na opção 6.
+
 ## [1.10] - 2026-11-28
 
 Instalador e gerador com os ajustes de trava de boot, vídeo seguro, menu por etapas, trackpad I2C e rede; CI, release e licença.

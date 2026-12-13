@@ -167,7 +167,11 @@ Na **máquina que vai gravar o disco**, como root:
 sudo ./fzmacinstall.sh
 ```
 
-Menu principal: `1)` disco físico ou externo bootável, `2)` arquivo de imagem `.img`, `3)` gravar imagem pronta em um disco, `4)` testar o boot de um disco ou imagem numa VM, `5)` montar o pacote opcional para abrir uma issue. Na opção 1, escolha o perfil `1` (esta máquina) ou `2` (JSON do destino). O instalador analisa o hardware, pergunta a versão do macOS, a rede do recovery, o modo de vídeo, o menu e o particionamento, pede a confirmação **digitando o caminho do disco**, grava e relê o que gravou.
+Menu principal: `1)` disco físico ou externo bootável, `2)` arquivo de imagem `.img`, `3)` gravar imagem pronta em um disco, `4)` testar o boot de um disco ou imagem numa VM, `5)` montar o pacote opcional para abrir uma issue, `6)` espaço livre de um disco que já tem outro sistema (só cria partições novas). Na opção 1, escolha o perfil `1` (esta máquina) ou `2` (JSON do destino). O instalador analisa o hardware, pergunta a versão do macOS, a rede do recovery, o modo de vídeo, o menu e o particionamento, pede a confirmação **digitando o caminho do disco**, grava e relê o que gravou.
+
+**Opção 6, ao lado de um Linux/Windows existente (ex.: o NVMe interno):** cria duas partições no maior trecho livre de um disco GPT, `CATREC` (FAT32, recovery da Apple, ferramentas de `mac/`) e `MACOS` (sem formato), sem apagar, mover ou alterar nenhuma partição existente nem a partição EFI do disco. Antes guarda a tabela GPT (`sgdisk --backup`; para voltar, `sgdisk --load-backup=ARQUIVO DISCO`), pede que você digite o caminho do disco e confere no fim que as partições antigas não mudaram. O OpenCore continua sendo o do disco ou pendrive que você já usa; o `config.plist` dele não pode esconder o disco de destino.
+
+**Versão exata do macOS (ex.: Sequoia 15.8.3):** o recovery da Apple instala a versão mais recente que ela entrega. Num macOS que já roda, `bash mac/fzmac-sequoia.command 15.8.3` confere se a Apple oferece a versão, baixa o instalador completo (`softwareupdate --fetch-full-installer`), formata só a partição que você digitar (APFS, nome `Apple`) e abre o instalador; a escolha do disco e a licença da Apple ficam com você, na janela do instalador.
 
 Depois de bootar pelo disco: no menu do OpenCore escolha o recovery (`CATREC`), formate a partição do macOS em APFS no Utilitário de Disco e use Reinstalar macOS. Nos boots seguintes, escolha o volume do macOS instalado. No modo por etapas, segure `ESPAÇO` para ver todas as entradas.
 
@@ -195,7 +199,7 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 | [`fzmac_bootdiag.py`](fzmac_bootdiag.py) | `logs` e `ajustar` (`slide`, `ProvideMaxSlide`, `ForceExitBootServices`) |
 | [`fzmac_video_exp.py`](fzmac_video_exp.py) | `make`, `arm`, `remove` do experimento de GPU isolado em `EFI/OCX` |
 | [`fzmac_issue.py`](fzmac_issue.py) | `pack`, `stages`, `warning`: pacote de diagnóstico e issue opcional já preenchida no GitHub (seriais mantidos por padrão, `--mask` para trocá-los) |
-| [`mac/`](mac/) | `fzmac-issue.command` e `fzmac-primeiro-boot.command`, para rodar no macOS instalado (bash 3.2, sem Python nem internet) |
+| [`mac/`](mac/) | `fzmac-issue.command`, `fzmac-primeiro-boot.command` e `fzmac-sequoia.command` (versão exata do Sequoia numa partição), para rodar no macOS instalado (bash 3.2, sem Python nem internet) |
 | [`tests/perfis/`](tests/perfis/) | Perfis de teste: `pop-real`, `walker02-real`, `pv01-real` e os sintéticos `papaimach-b360`, `ryzen-rx580`, `z390-rx580` |
 | [`tests/evidencias/pop-real/`](tests/evidencias/pop-real/) | Evidências do hardware real: 12 logs do OpenCore, tabelas ACPI, perfil, plano e `config.plist` usados |
 | [`tests/evidencias/`](tests/evidencias/) | Capturas do menu, do recovery, do Utilitário de Disco e das etapas da instalação |

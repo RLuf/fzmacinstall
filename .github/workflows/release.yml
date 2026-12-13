@@ -31,7 +31,7 @@ jobs:
 
       - name: Testes
         run: |
-          bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command
+          bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command
           python3 -W error -m py_compile fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_issue.py
           for p in tests/perfis/*.json; do python3 fzmac_hw.py plan --profile "$p" >/dev/null; done
 

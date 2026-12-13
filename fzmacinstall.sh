@@ -6,6 +6,7 @@
 #   2. arquivo de imagem .img (mesmo layout do disco, para gravar ou testar depois)
 #   3. grava uma imagem .img pronta em um disco, com verificação
 #   4. testa o boot de um disco ou imagem numa VM (USB ou SATA)
+#   6. espaço livre de um disco que já tem outro sistema: cria só partições novas (CATREC + MACOS), não apaga nada
 #
 # Roda como root, no host Linux. Tudo tem valor padrão (Enter).
 # Variáveis: FZ_WORKDIR, FZ_RECOVERY_DIR, FZ_OPENCORE_IMG, FZ_ALLOW_VIRTUAL=1
@@ -15,9 +16,11 @@
 
 set -euo pipefail
 
-VERSION=1.10
+VERSION=1.11
 OSK='ourhardworkbythesewordsguardedpleasedontsteal(c)AppleComputerInc'
 CATALINA_BOARD='Mac-00BE6ED71E35EB86'
+# Board-ID do recovery do Sequoia (15): guia de instalação da Dortania, macrecovery.py
+SEQUOIA_BOARD='Mac-7BA5B2D9E42DDD94'
 MACRECOVERY_URL='https://raw.githubusercontent.com/acidanthera/OpenCorePkg/master/Utilities/macrecovery/macrecovery.py'
 OPENCORE_API='https://api.github.com/repos/thenickdude/KVM-Opencore/releases/latest'
 WORKDIR="${FZ_WORKDIR:-/var/tmp/fzmacinstall}"
@@ -849,6 +852,117 @@ mode_disk() {
     boot_notes
 }
 
+# ------------------------------------------------------------------ 6. espaço livre de um disco em uso
+# Para instalar o macOS ao lado de outro sistema (ex.: o Linux do NVMe interno). Cria só partições NOVAS no maior
+# trecho livre de um disco GPT: CATREC (FAT32, recovery da Apple e ferramentas do macOS) e MACOS (sem formato,
+# o macOS formata em APFS). Não apaga, não move e não altera nenhuma partição que já existe, nem a partição EFI.
+# Antes de gravar guarda a tabela GPT (sgdisk --backup) e, no fim, confere que as partições antigas não mudaram.
+# O OpenCore continua sendo o do disco/pendrive que já inicia a máquina; o config.plist dele não pode esconder
+# este disco (entrada de DeviceProperties com class-code FFFFFFFF, opção "Esconder o NVMe" das versões anteriores).
+part_dev() {   # part_dev DISCO N: nome da partição N (nvme0n1 -> nvme0n1p5, sda -> sda5, loop0 -> loop0p5)
+    if [[ $1 =~ [0-9]$ ]]; then echo "${1}p$2"; else echo "$1$2"; fi
+}
+part_rows() { sgdisk -p "$1" | sed -n '/^Number/,$p' | tail -n +2; }
+mode_free() {
+    local t type id ss first last free_mib rec_min d gptbak before after n rec_n mac_n rec_end mac_start a b old p
+    need sgdisk mkfs.vfat partx blkid blockdev udevadm python3 sha256sum
+    echo
+    echo "Discos:"
+    lsblk -dpno NAME,SIZE,TRAN,MODEL -e 1,7,11 | sed 's/^/  /'
+    echo
+    ask a "Disco que tem o espaço livre (o disco inteiro, ex.: /dev/nvme0n1)" ""
+    t=$(readlink -f "$a")
+    [[ -b $t ]] || die "$a não é um dispositivo de bloco."
+    type=$(lsblk -dno TYPE "$t")
+    if [[ $type != disk ]]; then
+        [[ $ALLOW_VIRTUAL == 1 && $type =~ ^(loop|lvm)$ ]] || die "$t é $type; escolha o disco inteiro."
+    fi
+    [[ $(blkid -p -s PTTYPE -o value "$t" 2>/dev/null || lsblk -dno PTTYPE "$t") == gpt ]] || die "$t não tem tabela GPT; este modo só acrescenta partições em disco GPT."
+    id=$(disk_identity "$t")
+    ss=$(blockdev --getss "$t")
+    first=$(sgdisk -F "$t"); last=$(sgdisk -E "$t")
+    [[ $first =~ ^[0-9]+$ && $last =~ ^[0-9]+$ ]] && (( last > first )) || die "não há espaço livre em $t."
+    free_mib=$(( (last - first + 1) * ss / 1048576 ))
+    echo
+    echo "Tabela atual de $t (nada aqui será alterado):"
+    part_rows "$t" | sed 's/^/  /'
+    echo "Maior trecho livre: setores $first a $last, $(( free_mib / 1024 )) GiB."
+    RECOVERY_BOARD=${RECOVERY_BOARD:-$SEQUOIA_BOARD}; RECOVERY_MLB=${RECOVERY_MLB:-00000000000000000}
+    first_boot_setup
+    obtain_recovery
+    rec_min=$(( $(du -sm "$RECOVERY_DIR" | cut -f1) + 64 ))
+    d=1024; (( rec_min > d )) && d=$rec_min
+    echo
+    number REC_MIB "Partição CATREC, recovery (MiB)" "$d" "$rec_min"
+    (( free_mib - REC_MIB >= MIN_MAC_GIB * 1024 )) \
+        || warn "sobram $(( (free_mib - REC_MIB) / 1024 )) GiB para o macOS; o projeto só testou com ${MIN_MAC_GIB} GiB ou mais."
+    n=$(part_rows "$t" | awk '{print $1}' | sort -n | tail -1); n=${n:-0}
+    rec_n=$(( n + 1 )); mac_n=$(( n + 2 ))
+    echo
+    echo "Plano (só no espaço livre):"
+    echo "  $rec_n  CATREC  FAT32  ${REC_MIB} MiB   recovery da Apple ($RECOVERY_DIR)"
+    echo "  $mac_n  MACOS   sem formato, o resto do trecho livre; o macOS formata em APFS"
+    mkdir -p "$WORKDIR"
+    gptbak=$WORKDIR/gpt-$(basename "$t")-$(date +%Y%m%d-%H%M%S).bin
+    sgdisk --backup="$gptbak" "$t" >/dev/null || die "não consegui guardar a tabela GPT; nada foi alterado."
+    echo "  Cópia da tabela GPT atual: $gptbak"
+    echo
+    read -r -p "Digite o caminho exato ($t) para criar as duas partições novas no espaço livre: " a || die "entrada encerrada."
+    [[ $a == "$t" ]] || die "confirmação não confere; nada foi alterado."
+    [[ $(disk_identity "$t") == "$id" ]] || die "$t mudou desde a escolha (disco trocado?); nada foi alterado."
+    [[ $(sgdisk -F "$t") == "$first" && $(sgdisk -E "$t") == "$last" ]] || die "o espaço livre de $t mudou; nada foi alterado."
+    before=$(part_rows "$t")
+
+    info "Criando as partições $rec_n (CATREC) e $mac_n (MACOS) ..."
+    sgdisk -n"$rec_n":"$first":+"${REC_MIB}"M -t"$rec_n":0700 -c"$rec_n":CATREC "$t" >/dev/null
+    rec_end=$(sgdisk -i "$rec_n" "$t" | sed -n 's/^Last sector: \([0-9]*\).*/\1/p')
+    mac_start=$(( (rec_end / 2048 + 1) * 2048 ))
+    (( mac_start < last )) || die "não sobrou espaço para a partição MACOS (restaure com: sgdisk --load-backup=$gptbak $t)."
+    sgdisk -n"$mac_n":"$mac_start":"$last" -t"$mac_n":af00 -c"$mac_n":MACOS "$t" >/dev/null
+    after=$(part_rows "$t")
+    while IFS= read -r old; do
+        grep -qxF "$old" <<<"$after" || die "a partição '$old' mudou. Restaure a tabela com: sgdisk --load-backup=$gptbak $t"
+    done <<<"$before"
+    echo "  Partições antigas: iguais às de antes"
+    partx -a "$t" 2>/dev/null || partx -u "$t" 2>/dev/null || true
+    udevadm settle
+    wait_part "$(part_dev "$t" "$rec_n")"; wait_part "$(part_dev "$t" "$mac_n")"
+    dd if=/dev/zero of="$(part_dev "$t" "$mac_n")" bs=1M count=16 conv=fsync status=none
+
+    info "Gravando o recovery na partição CATREC ..."
+    p=$(part_dev "$t" "$rec_n")
+    mkfs.vfat -F32 -n CATREC "$p" >/dev/null
+    mount_tmp "$p"
+    copy_mac_tools "$MNT"
+    cp -r "$RECOVERY_DIR" "$MNT/com.apple.recovery.boot"
+    printf '%s' "$MENU_LABEL" > "$MNT/com.apple.recovery.boot/.contentDetails"
+    sync; umount "$MNT"
+    mount_tmp "$p" ro
+    a=$(sha256sum "$RECOVERY_DIR/BaseSystem.dmg" | cut -d' ' -f1)
+    b=$(sha256sum "$MNT/com.apple.recovery.boot/BaseSystem.dmg" | cut -d' ' -f1)
+    [[ $a == "$b" ]] || die "verificação: BaseSystem.dmg gravado difere do original."
+    cmp -s "$RECOVERY_DIR/BaseSystem.chunklist" "$MNT/com.apple.recovery.boot/BaseSystem.chunklist" \
+        || die "verificação: chunklist gravado difere do original."
+    echo "  CATREC: BaseSystem.dmg confere, sha256 ${a:0:16}..."
+    unmount_all
+    a=$(sgdisk -v "$t" 2>&1 || true)
+    [[ $a == *'No problems found'* ]] || die "verificação: a tabela GPT tem problemas. Restaure com: sgdisk --load-backup=$gptbak $t"
+    echo "  GPT: sem problemas"
+    part_rows "$t" | sed 's/^/  /'
+    info "Partições prontas em $t."
+    cat <<EOF
+
+Próximos passos (instalação manual):
+  1. Inicie pelo OpenCore que já usa (disco/pendrive). O config.plist dele não pode esconder $t.
+  2. Para a versão exata (ex.: 15.8.3), no macOS que já roda: bash /Volumes/CATREC/fzmac/fzmac-sequoia.command 15.8.3
+     Ele baixa o instalador completo da Apple, formata a partição MACOS em APFS e abre o instalador.
+  3. Sem outro macOS: no menu do OpenCore escolha "${MENU_LABEL}" (CATREC), Disk Utility > partição MACOS > Erase,
+     APFS, e Reinstall macOS. O recovery instala a versão mais recente que a Apple entrega para ele.
+  Para desfazer: apague as partições $rec_n e $mac_n ou restaure a tabela com: sgdisk --load-backup=$gptbak $t
+EOF
+    first_boot_notes
+}
+
 # ------------------------------------------------------------------ 2. imagem
 mode_image() {
     local f gib
@@ -1053,6 +1167,7 @@ echo "  2) Arquivo de imagem (.img)"
 echo "  3) Gravar imagem pronta em um disco"
 echo "  4) Testar o boot de um disco ou imagem numa VM"
 echo "  5) Montar o pacote para abrir uma issue no projeto (opcional)"
+echo "  6) Espaço livre de um disco que já tem outro sistema (só cria partições novas; não apaga nada)"
 echo "  0) Sair"
 echo
 while :; do
@@ -1063,6 +1178,7 @@ while :; do
         3) mode_flash; break ;;
         4) mode_boot_test; break ;;
         5) mode_issue; break ;;
+        6) mode_free; break ;;
         0) exit 0 ;;
         *) warn "opção inválida." ;;
     esac

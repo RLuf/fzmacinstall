@@ -11,7 +11,8 @@ Instruções para agentes de IA que trabalham neste repositório.
 - `fzmac_bootdiag.py` (Python 3.7+, stdlib): `logs` e `ajustar` (`slide`, `ProvideMaxSlide`, `ForceExitBootServices`).
 - `fzmac_video_exp.py` (Python 3.7+, stdlib): `make`, `arm`, `remove` para experimento de GPU em instância isolada `EFI/OCX`.
 - `fzmac_issue.py` (Python 3.7+, stdlib): `pack`, `stages`, `warning` para pacote diagnóstico e URL opcional de issue no GitHub.
-- `mac/fzmac-issue.command` e `mac/fzmac-primeiro-boot.command`: scripts para executar no macOS instalado (relato e configuração inicial de fuso/nome/SSH).
+- `mac/fzmac-issue.command`, `mac/fzmac-primeiro-boot.command` e `mac/fzmac-sequoia.command`: scripts para executar no macOS (relato, configuração inicial de fuso/nome/SSH e instalação de uma versão exata do Sequoia numa partição).
+- Opção 6 (`mode_free`): só acrescenta partições no espaço livre de um disco GPT em uso; nunca altera as existentes. Teste com imagem: `FZ_ALLOW_VIRTUAL=1`, disco loop com GPT e `FZ_RECOVERY_DIR` apontando para um recovery de teste.
 
 ## Regras de trabalho
 
@@ -25,7 +26,7 @@ Instruções para agentes de IA que trabalham neste repositório.
 ## Testes
 
 ```bash
-bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command
+bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command
 python3 -m py_compile fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_issue.py
 for p in tests/perfis/*.json; do python3 fzmac_hw.py plan --profile "$p"; done
 ```
