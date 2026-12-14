@@ -4,6 +4,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Não lançado]
 
+Wi-Fi e Bluetooth Realtek internos no Sonoma e no Sequoia (branch `claude/wifi-bt-realtek-ideapad`, sem release).
+
+*English:* the EFI builder now detects Realtek RTL8822CE/8822BE/8821CE Wi-Fi and Realtek USB Bluetooth and, from macOS 14 (Wi-Fi) or 12 (Bluetooth) on, adds AirPort_RTW88 with its legacy Wi-Fi stack and RealtekBluetoothFirmware + BlueToolFixup.
+
+### Added
+- Wi-Fi Realtek RTL8822CE/8822BE/8821CE (`10ec:c822`, `c82f`, `b822`, `c821`, `b821`): no Sonoma e no Sequoia, o `build` baixa a release do [xnoah222/Realtek-AirPort-Family](https://github.com/xnoah222/Realtek-AirPort-Family) (1.0.1, AirPort_RTW88 2.0.1) e copia da pasta "Sonoma - Tahoe" o `AirPort_RTW88.kext` e a pilha antiga (`IOSkywalkFamily`, `IO80211FamilyLegacy` sem o PlugIn Broadcom, `AMFIPass`), com `MinKernel 23.0.0`, `Kernel/Block` do `com.apple.iokit.IOSkywalkFamily` do sistema (Exclude, `MinKernel 23.0.0`, como nas imagens do README do driver) e `SecureBootModel Disabled` (`OPENCORE_GUIDE.txt` do driver).
+- Bluetooth Realtek USB (84 IDs do `Info.plist` do kext, entre eles `0bda:c123` do IdeaPad 1 `82X5`): do macOS 12 em diante, `RealtekBluetoothFirmware.kext` 1.0.2 (cópia fixada por SHA-256 no commit `5a4cae7` do [HarveyYasuo/hp-14-em0021la-sequoia](https://github.com/HarveyYasuo/hp-14-em0021la-sequoia), porque o repositório de origem saiu do GitHub), `BlueToolFixup.kext` (acidanthera/BrcmPatchRAM) e as variáveis `bluetoothExternalDongleFailed`, `bluetoothInternalControllerInfo` e `bluetoothHostControllerSwitchBehavior` em `NVRAM/Add` e `NVRAM/Delete`.
+
+### Changed
+- Tabela de rede: a linha do RTL8822CE/8822BE/8821CE passa de "experimental" para "com kext do Sonoma 14.4 em diante"; RTL8812AE/8814AE continuam experimentais. O texto do Bluetooth Realtek (`0bda`) fica para IDs fora da lista do kext.
+
+### Verified
+- `build` com o perfil real do IdeaPad 1 `82X5` (`tests/evidencias/pop-real/perfil-usado.json`): no Sequoia, 14 kexts e `ocvalidate` 1.0.8 sem problemas; no Catalina, os mesmos 8 kexts de antes. Ainda sem boot no hardware.
+
 ## [1.11] - 2026-12-13
 
 Instalação ao lado de outro sistema, no espaço livre do disco, e versão exata do Sequoia.
