@@ -4,7 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Não lançado]
 
-Wi-Fi e Bluetooth Realtek internos no Sonoma e no Sequoia (branch `claude/wifi-bt-realtek-ideapad`, sem release).
+## [1.12] - 2026-12-14
+
+Wi-Fi e Bluetooth Realtek internos no Sonoma e no Sequoia.
 
 *English:* the EFI builder now detects Realtek RTL8822CE/8822BE/8821CE Wi-Fi and Realtek USB Bluetooth and, from macOS 14 (Wi-Fi) or 12 (Bluetooth) on, adds AirPort_RTW88 with its legacy Wi-Fi stack and RealtekBluetoothFirmware + BlueToolFixup.
 

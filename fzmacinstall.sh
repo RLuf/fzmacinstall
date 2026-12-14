@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-VERSION=1.11
+VERSION=1.12
 OSK='ourhardworkbythesewordsguardedpleasedontsteal(c)AppleComputerInc'
 CATALINA_BOARD='Mac-00BE6ED71E35EB86'
 # Board-ID do recovery do Sequoia (15): guia de instalação da Dortania, macrecovery.py
