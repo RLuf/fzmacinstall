@@ -57,6 +57,7 @@ As regras seguem o [OpenCore Install Guide da Dortania](https://dortania.github.
 | Menu por etapas do OpenCore (entrada `EFI` duplicada oculta por `.contentVisibility`) |
 | Trackpad I2C (`ELAN06FA`) via `SSDT-I2CSTA-FZ` + `_STA -> XSTA` |
 | Adaptadores USB de Wi-Fi / Bluetooth |
+| Wi-Fi Realtek interno (RTL8822CE/8822BE/8821CE, AirPort_RTW88 + pilha antiga) e Bluetooth Realtek USB no macOS 14/15 (ainda sem boot no hardware) |
 | Experimento isolado da Radeon 610M em `EFI/OCX` |
 | `mac/fzmac-primeiro-boot.command` (fuso, nome do Mac, SSH opcional) |
 
@@ -126,6 +127,8 @@ O [`fzmac_bootdiag.py`](fzmac_bootdiag.py) separa leitura lenta do recovery de t
 ### 6. Tabela de rede e preservação da identidade
 
 - As tabelas abertas `NET_TABLE`, `ETH_KEXTS`, `RTWLANU` (Wi-Fi USB) e `USB_BT` mapeiam Ethernet, Wi-Fi e Bluetooth USB; IDs novos podem entrar sem mexer no código, num `fzmac_ids.json` ao lado do `fzmac_hw.py`.
+- Wi-Fi Realtek interno `10ec:c822`/`c82f`/`b822`/`c821`/`b821`: no Sonoma e no Sequoia o build inclui o AirPort_RTW88 2.0.1 e a pilha antiga (`IOSkywalkFamily`, `IO80211FamilyLegacy`, `AMFIPass`) da release do [Realtek AirPort Family](https://github.com/xnoah222/Realtek-AirPort-Family), bloqueia o `IOSkywalkFamily` do sistema e põe `SecureBootModel` em `Disabled`, como pede o README do driver.
+- Bluetooth Realtek USB (IDs listados pelo kext, ex.: `0bda:c123`): do macOS 12 em diante o build inclui o `RealtekBluetoothFirmware` 1.0.2 (fixado por SHA-256 a partir do repositório do HarveyYasuo, porque o original saiu do ar), o `BlueToolFixup` e as três variáveis `bluetooth*` de NVRAM.
 - `--tether android` inclui o HoRNDIS para o recovery usar a rede de um celular por ancoragem USB.
 - `--identity-from CONFIG.plist` mantém serial, MLB, UUID e ROM do `config.plist` de uma EFI já em uso, para que a EFI regerada conserve a mesma identidade SMBIOS.
 
@@ -223,6 +226,7 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 - Patches de kernel do **AMD Vanilla**: [AMD-OSX/AMD_Vanilla](https://github.com/AMD-OSX/AMD_Vanilla).
 - **VoodooI2C** e satélites: [VoodooI2C/VoodooI2C](https://github.com/VoodooI2C/VoodooI2C) · **ECEnabler**: [1Revenger1/ECEnabler](https://github.com/1Revenger1/ECEnabler) · **HoRNDIS**: [TomHeaven/HoRNDIS](https://github.com/TomHeaven/HoRNDIS).
 - **RealtekRTL8111**, **LucyRTL8125Ethernet**, **AtherosE2200Ethernet**: [Mieze](https://github.com/Mieze).
+- **AirPort_RTW88** e o pacote da pilha Wi-Fi antiga do Sonoma em diante: [xnoah222/Realtek-AirPort-Family](https://github.com/xnoah222/Realtek-AirPort-Family) · **AMFIPass**: dhinakg · **BlueToolFixup**: [acidanthera/BrcmPatchRAM](https://github.com/acidanthera/BrcmPatchRAM) · **RealtekBluetoothFirmware** (thegwchr), cópia do [HarveyYasuo/hp-14-em0021la-sequoia](https://github.com/HarveyYasuo/hp-14-em0021la-sequoia).
 - **KVM-Opencore** (perfil de teste em VM): [thenickdude/KVM-Opencore](https://github.com/thenickdude/KVM-Opencore).
 - Cada componente mantém a sua própria licença; todos são baixados das releases originais na hora do build.
 

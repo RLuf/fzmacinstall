@@ -154,7 +154,8 @@ ETH_KEXTS = {
 FONTES = {"ktext": "https://dortania.github.io/OpenCore-Install-Guide/ktext.html",
           "wifi": "https://dortania.github.io/Wireless-Buyers-Guide/unsupported.html",
           "wifi-kext": "https://dortania.github.io/Wireless-Buyers-Guide/Kext.html",
-          "feixiao": "https://github.com/thegwchr/Feixiao (Info.plist da v1.0.2) e https://github.com/xnoah222/Airport_RTW88"}
+          "feixiao": "https://github.com/thegwchr/Feixiao (Info.plist da v1.0.2) e https://github.com/xnoah222/Airport_RTW88",
+          "rtw88": "https://github.com/xnoah222/Realtek-AirPort-Family (release 1.0.1, AirPort_RTW88 2.0.1)"}
 NET_TABLE = [
     ("0200", "8086:1533 8086:1096 8086:100f 8086:105e 8086:104b 8086:10f6", "nativo",
      "Intel I210, 80003ES2LAN, 82545EM, 82571, 82566DC ou 82574L: driver da Apple.", "ktext"),
@@ -182,9 +183,14 @@ NET_TABLE = [
     ("0280", "168c:0034 168c:0032 168c:0036", "kext manual", "Atheros AR946x/AR9485/AR9565: ATH9KFixup. Ainda não automatizado.", "wifi-kext"),
     ("0280", "14e4:4315 14e4:4727 14e4:43ec 14e4:4365 14e4:4359", "sem driver conhecido",
      "Broadcom BCM4312/4313/4356/43142/43228: o guia lista como sem suporte. Alternativa: adaptador USB ou trocar a placa.", "wifi"),
-    ("0280", "10ec:c822 10ec:b822 10ec:c821 10ec:8812 10ec:8813", "experimental",
-     "Realtek RTL8822CE/8822BE/8821CE/8812AE/8814AE: sem driver da Apple. Portas experimentais: Feixiao (rtw88.kext + rtw88ctl, "
-     "macOS 11 em diante) e Airport_RTW88 (8822CE/8822BE/8821CE, macOS 13.7.7 em diante). No 10.15 ou anterior: adaptador USB.", "feixiao"),
+    ("0280", "10ec:c822 10ec:c82f 10ec:b822 10ec:c821 10ec:b821", "com kext do Sonoma 14.4 em diante",
+     "Realtek RTL8822CE/8822BE/8821CE: AirPort_RTW88 com a pilha Wi-Fi antiga (IOSkywalkFamily, IO80211FamilyLegacy e "
+     "AMFIPass) e o bloqueio do IOSkywalkFamily do sistema, incluídos pelo gerador no Sonoma e no Sequoia. Do Ventura para "
+     "trás: adaptador USB (o Ventura 13.7.7 tem configuração própria no pacote do driver, que o gerador ainda não monta).",
+     "rtw88"),
+    ("0280", "10ec:8812 10ec:8813", "experimental",
+     "Realtek RTL8812AE/8814AE: sem driver da Apple. Porta experimental: Feixiao (rtw88.kext + rtw88ctl, macOS 11 em diante). "
+     "No 10.15 ou anterior: adaptador USB.", "feixiao"),
     ("0280", "10ec:*", "sem driver conhecido", "Wi-Fi Realtek PCIe: sem driver da Apple e sem porta conhecida para este ID. "
      "Alternativa: adaptador USB.", "wifi"),
 ]
@@ -215,7 +221,7 @@ USB_WIFI_TEXT = ("coberto pelo driver da Realtek RtWlanU 1830.32.b13: pacote do 
 USB_BT = {
     "8087": ("kext manual", "Bluetooth Intel: IntelBluetoothFirmware + IntelBTPatcher (mais IntelBluetoothInjector do 10.13 ao 11 e "
              "BlueToolFixup do 12 em diante). Ainda não automatizado."),
-    "0bda": ("sem driver conhecido", "Bluetooth Realtek: nenhum carregador de firmware conhecido para macOS. Alternativa: adaptador "
+    "0bda": ("sem driver conhecido", "Bluetooth Realtek fora da lista do RealtekBluetoothFirmware. Alternativa: adaptador "
              "USB; no 10.15 o sistema passa a usar o adaptador externo sozinho (se não passar: "
              "sudo nvram bluetoothHostControllerSwitchBehavior=always)."),
     "0a12": ("a testar", "Bluetooth CSR: controlador HCI padrão; relatos divididos no 10.15 (alguns funcionam ao ligar, clones baratos "
@@ -223,6 +229,36 @@ USB_BT = {
     "0a5c": ("kext manual", "Bluetooth Broadcom: BrcmPatchRAM + BrcmFirmwareData (mais BrcmBluetoothInjector até o 11 e BlueToolFixup "
              "do 12 em diante), se o ID estiver no Info.plist do BrcmPatchRAM. Ainda não automatizado."),
 }
+
+# Wi-Fi Realtek RTL8822CE/8822BE/8821CE: AirPort_RTW88 (xnoah222). Do Sonoma 14.4 em diante ele roda sobre a pilha Wi-Fi
+# antiga que vem no mesmo pacote (pasta "Sonoma - Tahoe"): IOSkywalkFamily, IO80211FamilyLegacy e AMFIPass, com o
+# IOSkywalkFamily do sistema bloqueado (Kernel/Block, Exclude, MinKernel 23.0.0, como nas imagens do README do driver).
+# A mesma combinação, com o AirPort_RTW89, roda no Sequoia 15.8.3 do HP 14-em0021la (HarveyYasuo/hp-14-em0021la-sequoia).
+RTW88_REPO = "xnoah222/Realtek-AirPort-Family"
+RTW88_IDS = "10ec:c822 10ec:c82f 10ec:b822 10ec:c821 10ec:b821".split()  # IOPCIMatch do AirPort_RTW88 2.0.1
+RTW88_KEXTS = ["IOSkywalkFamily", "IO80211FamilyLegacy", "AMFIPass", "AirPort_RTW88"]
+RTW88_MIN_OS = 14.0
+# Bluetooth Realtek USB: RealtekBluetoothFirmware 1.0.2 (thegwchr; o repositório de origem saiu do GitHub). Cópia
+# fixada no commit do HarveyYasuo em que ela roda no Sequoia 15.8.3, com BlueToolFixup (acidanthera) e as variáveis
+# de NVRAM do docs/BLUETOOTH.md dele. IDs: IOKitPersonalities do Info.plist dessa cópia.
+RTKBT_BASE = ("https://raw.githubusercontent.com/HarveyYasuo/hp-14-em0021la-sequoia/"
+              "5a4cae73051277ff2276876cfad53ecb9428fe61/EFI/OC/Kexts/RealtekBluetoothFirmware.kext/Contents/")
+RTKBT_FILES = {"Info.plist": "ebf63628758e2bc8312fae6ec58357c24b6d606cdb14c14f3e1a9e11e386cdbc",
+               "MacOS/RealtekBluetoothFirmware": "6fd125ba1e1378813054f056e37f4f406e209728c3064f9921442b9726cf50ba",
+               "_CodeSignature/CodeResources": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b"}
+RTKBT_IDS = ("0489:e085 0489:e08b 0489:e112 0489:e122 0489:e123 0489:e125 0489:e12f 0489:e130 04c5:161f 04c5:165c "
+             "04c5:1675 04ca:4005 04ca:4006 04ca:4007 04f2:b49f 0930:021d 0b05:17dc 0b05:185c 0b05:18ef 0b05:190e "
+             "0bda:2852 0bda:385a 0bda:4852 0bda:4853 0bda:8520 0bda:8771 0bda:887b 0bda:8922 0bda:b009 0bda:b00c "
+             "0bda:b850 0bda:b85b 0bda:b85d 0bda:c123 0bda:c822 0bda:c852 0cb5:c547 0cb8:c549 0cb8:c558 0cb8:c559 "
+             "1358:c123 13d3:3394 13d3:3410 13d3:3414 13d3:3416 13d3:3458 13d3:3459 13d3:3461 13d3:3462 13d3:3494 "
+             "13d3:3526 13d3:3529 13d3:3533 13d3:3548 13d3:3549 13d3:3553 13d3:3555 13d3:3570 13d3:3571 13d3:3572 "
+             "13d3:3586 13d3:3587 13d3:3591 13d3:3592 13d3:3600 13d3:3601 13d3:3612 13d3:3616 13d3:3617 13d3:3618 "
+             "13d3:3619 2001:332a 2357:0604 2550:8761 2b89:6275 2b89:8761 2c0a:8761 2ff8:3051 2ff8:b011 3625:010b "
+             "6655:8771 7392:a611 7392:c611 7392:e611").split()
+RTKBT_MIN_OS = 12.0  # BlueToolFixup: macOS 12 em diante (README do BrcmPatchRAM)
+RTKBT_NVRAM = {"bluetoothExternalDongleFailed": bytes.fromhex("00"),
+               "bluetoothInternalControllerInfo": bytes(14),
+               "bluetoothHostControllerSwitchBehavior": "always"}  # String, como na EFI do HarveyYasuo
 
 COMPONENTS = {  # kext/arquivo: (repositório, padrão do asset, nome da .kext dentro do zip)
     "Lilu": ("acidanthera/Lilu", "RELEASE", ["Lilu.kext"]),
@@ -239,6 +275,7 @@ COMPONENTS = {  # kext/arquivo: (repositório, padrão do asset, nome da .kext d
     "VoodooI2C": ("VoodooI2C/VoodooI2C", "RELEASE", ["VoodooI2C.kext", "VoodooI2CHID.kext", "VoodooI2CELAN.kext",
                                                      "VoodooI2CFTE.kext", "VoodooI2CAtmelMXT.kext", "VoodooI2CSynaptics.kext"]),
     "HoRNDIS": ("TomHeaven/HoRNDIS", "Release", ["HoRNDIS.kext"]),
+    "BrcmPatchRAM": ("acidanthera/BrcmPatchRAM", "RELEASE", ["BlueToolFixup.kext"]),
 }
 # Kexts fora de release do GitHub: URL fixa (a mesma do ktext.md da Dortania) e SHA-256 conferido
 DIRECT = {
@@ -248,7 +285,8 @@ DIRECT = {
 # Ordem de carga: dependências antes dos plugins
 KEXT_ORDER = ["Lilu", "VirtualSMC", "WhateverGreen", "AppleALC", "SMCProcessor", "SMCSuperIO", "SMCBatteryManager",
               "ECEnabler", "AppleMCEReporterDisabler", "IntelMausi", "RealtekRTL8111", "LucyRTL8125Ethernet",
-              "AtherosE2200Ethernet", "HoRNDIS", "NVMeFix", "VoodooPS2Controller", "VoodooI2C", "VoodooI2CHID",
+              "AtherosE2200Ethernet", "HoRNDIS", "IOSkywalkFamily", "IO80211FamilyLegacy", "AMFIPass", "AirPort_RTW88",
+              "RealtekBluetoothFirmware", "BlueToolFixup", "NVMeFix", "VoodooPS2Controller", "VoodooI2C", "VoodooI2CHID",
               "VoodooI2CELAN", "VoodooI2CFTE", "VoodooI2CAtmelMXT", "VoodooI2CSynaptics"]
 SSDT_URL = "https://github.com/dortania/Getting-Started-With-ACPI/raw/master/extra-files/compiled/%s.aml"
 AMD_PATCHES_URL = "https://raw.githubusercontent.com/AMD-OSX/AMD_Vanilla/master/patches.plist"
@@ -1295,6 +1333,8 @@ def net_report(plan, profile):
         if not kind:
             continue
         ident = "%s:%s" % (dev["vendor"], dev["device"])
+        if kind == "Wi-Fi" and ident in RTW88_IDS:
+            plan["rtw88"] = ident  # o build inclui o AirPort_RTW88 e a pilha antiga quando o macOS é o Sonoma ou o Sequoia
         kext = next((k for k, ids in ETH_KEXTS.items() if ident in ids), None)
         hit = net_lookup(rules, dev["class"], dev["vendor"], dev["device"])
         if kext:
@@ -1309,6 +1349,11 @@ def net_report(plan, profile):
         vendor = dev.get("id", ":").split(":")[0]
         if dev.get("id") in RTWLANU:
             lines.append("Wi-Fi USB %s: %s" % (dev["id"], USB_WIFI_TEXT))
+        elif dev.get("id") in RTKBT_IDS:
+            plan["rtkbt"] = dev["id"]
+            lines.append("Bluetooth USB %s (%s): com kext do macOS 12 em diante. RealtekBluetoothFirmware 1.0.2 e BlueToolFixup "
+                         "incluídos pelo gerador. [fonte: %s]" % (dev["id"], "interno" if dev.get("removable") == "fixed"
+                                                                 else "externo", RTKBT_BASE.split("/EFI/")[0]))
         elif vendor in USB_BT and (vendor in ("8087", "0a12") or "bluetooth" in dev.get("product", "").lower()):
             lines.append("Bluetooth USB %s (%s): %s. %s" % (dev["id"], "interno" if dev.get("removable") == "fixed" else "externo",
                                                            USB_BT[vendor][0], USB_BT[vendor][1]))
@@ -1509,6 +1554,71 @@ def copy_kexts(plan, kexts_dir, cache):
             shutil.copytree(find_kext(root, kext + ".kext"), os.path.join(kexts_dir, kext + ".kext"))
             done[kext] = "sha256:" + digest[:16]
     return done
+
+
+def realtek_wireless(plan, version):
+    """Wi-Fi AirPort_RTW88 e Bluetooth RealtekBluetoothFirmware só nas versões que os drivers cobrem."""
+    added = []
+    if plan.get("rtw88") and version >= RTW88_MIN_OS:
+        added += RTW88_KEXTS
+    elif plan.get("rtw88"):
+        plan["notes"].append("Wi-Fi %s: o AirPort_RTW88 pede o Sonoma 14.4 ou mais novo; neste macOS fica de fora." % plan["rtw88"])
+    if plan.get("rtkbt") and version >= RTKBT_MIN_OS:
+        added += ["RealtekBluetoothFirmware", "BlueToolFixup"]
+    elif plan.get("rtkbt"):
+        plan["notes"].append("Bluetooth %s: o BlueToolFixup pede o macOS 12 ou mais novo; neste macOS fica de fora." % plan["rtkbt"])
+    if added:
+        plan["kexts"] = sorted(set(plan["kexts"]) | set(added), key=KEXT_ORDER.index)
+    return added
+
+
+def copy_realtek(plan, kexts_dir, cache, done):
+    """AirPort_RTW88 e a pilha antiga saem da pasta "Sonoma - Tahoe" da release; o Bluetooth, da cópia fixada por SHA-256."""
+    if "AirPort_RTW88" in plan["kexts"]:
+        tag, url, name = latest_asset(RTW88_REPO, "Airport", cache)
+        root = extract(fetch(url, os.path.join(cache, name)), os.path.join(cache, "k-" + name[:-4]))
+        sonoma = [d for d in glob.glob(os.path.join(root, "**", "*Sonoma*"), recursive=True)
+                  if os.path.isdir(d) and "__MACOSX" not in d]
+        if not sonoma:
+            raise SystemExit("release %s de %s sem a pasta do Sonoma em diante" % (tag, RTW88_REPO))
+        for kext in RTW88_KEXTS:
+            dest = os.path.join(kexts_dir, kext + ".kext")
+            shutil.copytree(find_kext(sonoma[0], kext + ".kext"), dest)
+            if kext == "IO80211FamilyLegacy":
+                # o AirPortBrcmNIC de dentro é o driver Broadcom: sem uso aqui, e o OpenCore injetaria o PlugIn
+                shutil.rmtree(os.path.join(dest, "Contents", "PlugIns"), ignore_errors=True)
+            done[kext] = tag
+    if "RealtekBluetoothFirmware" in plan["kexts"]:
+        dest = os.path.join(kexts_dir, "RealtekBluetoothFirmware.kext", "Contents")
+        for rel, digest in RTKBT_FILES.items():
+            path = fetch(RTKBT_BASE + rel, os.path.join(cache, "rtkbt", rel.replace("/", "_")))
+            if sha256(path) != digest:
+                os.remove(path)
+                raise SystemExit("RealtekBluetoothFirmware %s: SHA-256 diferente do esperado; download recusado." % rel)
+            os.makedirs(os.path.dirname(os.path.join(dest, rel)), exist_ok=True)
+            shutil.copy(path, os.path.join(dest, rel))
+        os.chmod(os.path.join(dest, "MacOS", "RealtekBluetoothFirmware"), 0o755)
+        done["RealtekBluetoothFirmware"] = "1.0.2 sha256:" + RTKBT_FILES["MacOS/RealtekBluetoothFirmware"][:16]
+    return done
+
+
+def realtek_config(cfg, plan):
+    """Kernel/Block do IOSkywalkFamily do sistema, faixa de kernel da pilha antiga e NVRAM do Bluetooth."""
+    if "AirPort_RTW88" in plan["kexts"]:
+        names = [k + ".kext" for k in RTW88_KEXTS]
+        for entry in cfg["Kernel"]["Add"]:
+            if entry["BundlePath"] in names:
+                entry["MinKernel"] = "23.0.0"
+        cfg["Kernel"]["Block"].append({"Arch": "Any", "Comment": "fzmacinstall: pilha Wi-Fi antiga do AirPort_RTW88",
+                                       "Enabled": True, "Identifier": "com.apple.iokit.IOSkywalkFamily",
+                                       "MaxKernel": "", "MinKernel": "23.0.0", "Strategy": "Exclude"})
+        # README do AirPort_RTW88 (OPENCORE_GUIDE.txt) e EFI do HarveyYasuo: SecureBootModel Disabled
+        cfg["Misc"]["Security"]["SecureBootModel"] = "Disabled"
+    if "RealtekBluetoothFirmware" in plan["kexts"]:
+        nvram = cfg["NVRAM"]["Add"][APPLE_BOOT_GUID]
+        nvram.update(RTKBT_NVRAM)
+        delete = cfg["NVRAM"].setdefault("Delete", {}).setdefault(APPLE_BOOT_GUID, [])
+        delete += [key for key in RTKBT_NVRAM if key not in delete]
 
 
 def kext_bundles(kexts_dir, names):
@@ -1718,6 +1828,7 @@ def build_config(sample, plan, profile, kexts_dir, efi_oc, oc_root, os_key, exte
     misc["Security"].update({"AllowSetDefault": True, "BlacklistAppleUpdate": True, "DmgLoading": "Signed",
                              "ExposeSensitiveData": 6, "ScanPolicy": 0, "Vault": "Optional",
                              "SecureBootModel": secure_boot_model(plan["smbios"], version)})
+    realtek_config(cfg, plan)
     misc["Entries"] = []
     misc["Tools"] = [t for t in misc["Tools"] if t["Path"] == "OpenShell.efi"]
     for tool in misc["Tools"]:
@@ -1861,7 +1972,8 @@ def build(profile, plan, os_key, out, cache, external, opts=None):
         with open(os.path.join(oc_dir, "ACPI", name + ".dsl"), "w") as handle:
             handle.write(item["dsl"])
         plan["ssdt"].append(name)
-    versions = copy_kexts(plan, os.path.join(oc_dir, "Kexts"), cache)
+    realtek_wireless(plan, version)
+    versions = copy_realtek(plan, os.path.join(oc_dir, "Kexts"), cache, copy_kexts(plan, os.path.join(oc_dir, "Kexts"), cache))
     if "VoodooI2C" in plan["kexts"]:
         i2c_finish(plan, profile, os.path.join(oc_dir, "Kexts"), opts)
     if plan.get("key") == "amd":

@@ -12,6 +12,7 @@ Instruções para agentes de IA que trabalham neste repositório.
 - `fzmac_video_exp.py` (Python 3.7+, stdlib): `make`, `arm`, `remove` para experimento de GPU em instância isolada `EFI/OCX`.
 - `fzmac_issue.py` (Python 3.7+, stdlib): `pack`, `stages`, `warning` para pacote diagnóstico e URL opcional de issue no GitHub.
 - `mac/fzmac-issue.command`, `mac/fzmac-primeiro-boot.command` e `mac/fzmac-sequoia.command`: scripts para executar no macOS (relato, configuração inicial de fuso/nome/SSH e instalação de uma versão exata do Sequoia numa partição).
+- Wi-Fi e Bluetooth Realtek (`realtek_wireless`, `copy_realtek`, `realtek_config` no `fzmac_hw.py`): só no `build`, por ID detectado e versão do macOS (Wi-Fi do 14 em diante, Bluetooth do 12). O `Kernel/Block` do `IOSkywalkFamily` nunca entra sem o AirPort_RTW88 e a pilha antiga: sem eles o macOS fica sem rede. O `RealtekBluetoothFirmware` vem de uma cópia fixada por SHA-256 (o repositório original saiu do GitHub).
 - Opção 6 (`mode_free`): só acrescenta partições no espaço livre de um disco GPT em uso; nunca altera as existentes. Teste com imagem: `FZ_ALLOW_VIRTUAL=1`, disco loop com GPT e `FZ_RECOVERY_DIR` apontando para um recovery de teste.
 
 ## Regras de trabalho
