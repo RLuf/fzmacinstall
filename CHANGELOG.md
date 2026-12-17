@@ -5,6 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.14] - 2026-12-17
+
+Option 6 for the internal disk: macOS on a disk that already has a system and an EFI partition starts on its own, without another disk attached.
+
+### Added
+- Option 6 can write OpenCore into the EFI partition the disk already has, in its own `EFI/OC` folder, and create the firmware boot option `OpenCore macOS` for `\EFI\OC\OpenCore.efi` at the end of the boot order (the installed system keeps booting first). Only `EFI/OC` is written: `EFI/BOOT` and the installed system's folder are not changed. The free space of the EFI partition is checked before anything is altered; the new folder is written next to the old one, compared with the prepared one and only then swapped; an earlier `EFI/OC` is copied to the work folder first. Running the installer again reuses the boot option. Source for starting `OpenCore.efi` straight from the firmware: Dortania, OpenCore Post-Install, "Using LauncherOption".
+- Option 6 asks what to create in the free space: `CATREC` + `MACOS` (as before) or `MACOS` alone, one new partition, for when the macOS installer comes from another disk; and the size of `MACOS` (Enter uses the whole free block).
+- With macOS going to the internal disk, the generator no longer offers to hide the internal NVMe, and an entry that hides a device from macOS (`class-code` `FFFFFFFF`) in a user-supplied EFI is shown and offered for removal in the copy; the source EFI is not changed.
+- `tests/opcao6.sh`: runs the real installer on a 3 GiB disk image with a test firmware and checks six cases (29 checks): `MACOS` alone with OpenCore in the existing EFI partition, installer run twice, `CATREC` + `MACOS` without OpenCore, EFI partition without room, no firmware variables, disk without an EFI partition. New CI job runs it on FAT32.
+- `tests/README.md`: what the folder holds and how to run each test.
+- `FZ_EFIVARS_DIR`: folder that tells the installer the machine booted in UEFI (default `/sys/firmware/efi`), for tests.
+
+### Changed
+- The firmware boot option created by option 6 is identified by the number that did not exist before, so an option with the same name from another disk is never taken for the new one.
+
 ## [1.13] - 2026-12-17
 
 Repository standard: English as the main language, a license notice naming the author in every file, `AUTHORS.md` and `CREDITS.md`. The installer and the tools behave as in 1.12.

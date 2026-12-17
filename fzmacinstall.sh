@@ -7,17 +7,19 @@
 #   2. arquivo de imagem .img (mesmo layout do disco, para gravar ou testar depois)
 #   3. grava uma imagem .img pronta em um disco, com verificação
 #   4. testa o boot de um disco ou imagem numa VM (USB ou SATA)
-#   6. espaço livre de um disco que já tem outro sistema: cria só partições novas (CATREC + MACOS), não apaga nada
+#   6. espaço livre de um disco que já tem outro sistema: cria só partições novas (MACOS, com ou sem CATREC), não
+#      apaga nada, e pode gravar o OpenCore na partição EFI que o disco já tem, em pasta própria
 #
 # Roda como root, no host Linux. Tudo tem valor padrão (Enter).
-# Variáveis: FZ_WORKDIR, FZ_RECOVERY_DIR, FZ_OPENCORE_IMG, FZ_ALLOW_VIRTUAL=1
-# (FZ_ALLOW_VIRTUAL permite usar volume LVM ou loop como destino, para testes).
+# Variáveis: FZ_WORKDIR, FZ_RECOVERY_DIR, FZ_OPENCORE_IMG, FZ_ALLOW_VIRTUAL=1, FZ_EFIVARS_DIR
+# (FZ_ALLOW_VIRTUAL permite usar volume LVM ou loop como destino, para testes; FZ_EFIVARS_DIR troca a pasta que
+# indica boot UEFI, padrão /sys/firmware/efi, também para testes).
 #
 # Author: Roger Luft (with Fabio)  |  License: GPL-2.0-only
 
 set -euo pipefail
 
-VERSION=1.13
+VERSION=1.14
 OSK='ourhardworkbythesewordsguardedpleasedontsteal(c)AppleComputerInc'
 CATALINA_BOARD='Mac-00BE6ED71E35EB86'
 # Board-ID do recovery do Sequoia (15): guia de instalação da Dortania, macrecovery.py
@@ -326,6 +328,7 @@ obtain_oc_image() {
 # Gera a EFI nativa a partir de um perfil de hardware e escolhe a versão do macOS
 HW_TOOL="$(dirname "$(readlink -f "$0")")/fzmac_hw.py"
 RECOVERY_BOARD=''; RECOVERY_MLB=''
+TARGET_INTERNAL=0   # 1 quando o macOS vai para o próprio disco interno (opção 6 com OpenCore na EFI existente)
 stage_native() {   # stage_native PERFIL
     local prof=$1 rc=0 a n=0 def=1 line chosen=''
     local -a rows=() flags=() opt=()
@@ -368,7 +371,11 @@ if d.get("platform_needed"):
     echo "  2) Celular Android por ancoragem USB (inclui HoRNDIS)"
     while :; do ask a "Rede" "1"; [[ $a =~ ^[12]$ ]] && break; warn "opção inválida."; done
     [[ $a == 2 ]] && opt+=(--tether android)
-    yesno "Esconder o NVMe/SSD interno do macOS durante a instalação (protege o Linux/Windows)?" s && opt+=(--hide-nvme)
+    if [[ $TARGET_INTERNAL == 1 ]]; then
+        echo "O macOS vai para o disco interno: ele fica visível para o macOS (a opção de esconder o NVMe não se aplica)."
+    else
+        yesno "Esconder o NVMe/SSD interno do macOS durante a instalação (protege o Linux/Windows)?" s && opt+=(--hide-nvme)
+    fi
     yesno "Teclado ABNT2 (português do Brasil)?" s && opt+=(--lang pt-BR:128)
     yesno "Incluir o driver do trackpad I2C (VoodooI2C)? Na primeira instalação, prefira mouse USB" n && opt+=(--i2c-hid)
     yesno "Usar o OpenCore DEBUG (grava log do boot na partição EFI)?" s && opt+=(--oc-debug)
@@ -855,17 +862,147 @@ mode_disk() {
 
 # ------------------------------------------------------------------ 6. espaço livre de um disco em uso
 # Para instalar o macOS ao lado de outro sistema (ex.: o Linux do NVMe interno). Cria só partições NOVAS no maior
-# trecho livre de um disco GPT: CATREC (FAT32, recovery da Apple e ferramentas do macOS) e MACOS (sem formato,
-# o macOS formata em APFS). Não apaga, não move e não altera nenhuma partição que já existe, nem a partição EFI.
+# trecho livre de um disco GPT: MACOS (sem formato, o macOS formata em APFS) e, se pedido, CATREC (FAT32, recovery
+# da Apple e ferramentas do macOS). Não apaga, não move e não altera nenhuma partição que já existe.
 # Antes de gravar guarda a tabela GPT (sgdisk --backup) e, no fim, confere que as partições antigas não mudaram.
-# O OpenCore continua sendo o do disco/pendrive que já inicia a máquina; o config.plist dele não pode esconder
-# este disco (entrada de DeviceProperties com class-code FFFFFFFF, opção "Esconder o NVMe" das versões anteriores).
+#
+# OpenCore: quando o disco já tem partição EFI, o instalador pode gravar o OpenCore nela, na pasta EFI/OC, e criar
+# uma opção de boot do firmware para \EFI\OC\OpenCore.efi no fim da ordem de boot. Do que já existe na partição só
+# a pasta EFI/OC é escrita: EFI/BOOT e a pasta do sistema instalado ficam como estão. Desde o OpenCore 0.6.6 o
+# firmware inicia o OpenCore.efi direto, sem BOOTx64.efi no meio, e assim outro sistema que regrave EFI/BOOT não
+# derruba o OpenCore (guia da Dortania, OpenCore Post-Install, "Using LauncherOption").
+# Sem essa escolha, o OpenCore continua sendo o de outro disco ou pendrive; o config.plist dele não pode esconder
+# este disco (entrada de DeviceProperties com class-code FFFFFFFF, opção "Esconder o NVMe").
 part_dev() {   # part_dev DISCO N: nome da partição N (nvme0n1 -> nvme0n1p5, sda -> sda5, loop0 -> loop0p5)
     if [[ $1 =~ [0-9]$ ]]; then echo "${1}p$2"; else echo "$1$2"; fi
 }
 part_rows() { sgdisk -p "$1" | sed -n '/^Number/,$p' | tail -n +2; }
+esp_number() { part_rows "$1" | awk '$6 == "EF00" { print $1; exit }'; }   # primeira partição EFI do disco (vazio: não tem)
+
+# EFI própria ou gerada com "Esconder o NVMe": a entrada class-code FFFFFFFF em DeviceProperties tira o disco interno
+# da vista do macOS (ver fzmac_hw.py, opção --hide-nvme). Com o macOS indo para o disco interno ela tem de sair.
+unhide_internal() {   # unhide_internal CONFIG.plist [aplicar]: lista as entradas; com "aplicar", retira
+    python3 - "$1" "${2:-}" <<'PY'
+import plistlib, sys
+path, apply = sys.argv[1], sys.argv[2] == "aplicar"
+with open(path, "rb") as f:
+    cfg = plistlib.load(f)
+add = cfg.get("DeviceProperties", {}).get("Add", {})
+hidden = [k for k, v in add.items() if isinstance(v, dict) and v.get("class-code") == bytes.fromhex("FFFFFFFF")]
+for k in hidden:
+    print(k)
+    if apply:
+        del add[k]["class-code"]
+        if not add[k]:
+            del add[k]
+if apply and hidden:
+    with open(path, "wb") as f:
+        plistlib.dump(cfg, f)
+PY
+}
+
+# Opção de boot do firmware para o OpenCore de uma partição EFI. A ordem de boot atual é mantida e a opção nova
+# fica no fim; se a mesma opção já existe (instalador rodado de novo), é aproveitada.
+OC_BOOT_LABEL='OpenCore macOS'
+OC_BOOT_NUM=''
+boot_numbers() { sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)[* ].*/\1/p'; }
+register_oc_option() {   # register_oc_option DISCO N_DA_PARTIÇÃO_EFI
+    local order uuid cur before
+    OC_BOOT_NUM=''
+    if [[ ! -d ${FZ_EFIVARS_DIR:-/sys/firmware/efi} ]] || ! command -v efibootmgr >/dev/null; then
+        warn "sem acesso às variáveis do firmware (boot não UEFI, ou falta o efibootmgr): a opção de boot não foi criada."
+        echo "  Crie depois, com o sistema iniciado em UEFI:"
+        echo "    efibootmgr -c -d $1 -p $2 -L \"$OC_BOOT_LABEL\" -l '\\EFI\\OC\\OpenCore.efi'"
+        return 0
+    fi
+    uuid=$(lsblk -dno PARTUUID "$(part_dev "$1" "$2")" 2>/dev/null || true)
+    [[ -n $uuid ]] || uuid=$(blkid -p -s PART_ENTRY_UUID -o value "$(part_dev "$1" "$2")" 2>/dev/null || true)
+    cur=$(efibootmgr -v 2>/dev/null || efibootmgr)
+    if [[ -n $uuid ]]; then
+        OC_BOOT_NUM=$(grep -i -F "$uuid" <<<"$cur" | grep -i -F '\EFI\OC\OpenCore.efi' \
+            | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\).*/\1/p' | head -1 || true)
+    fi
+    if [[ -n $OC_BOOT_NUM ]]; then
+        echo "  Opção de boot Boot$OC_BOOT_NUM já aponta para o OpenCore desta partição: mantida."
+        return 0
+    fi
+    order=$(sed -n 's/^BootOrder: //p' <<<"$cur")
+    before=$(boot_numbers <<<"$cur")
+    efibootmgr -c -d "$1" -p "$2" -L "$OC_BOOT_LABEL" -l '\EFI\OC\OpenCore.efi' >/dev/null \
+        || { warn "o firmware recusou a opção de boot; o OpenCore está gravado e dá para criar a opção depois."; return 0; }
+    # o número da opção nova é o que não existia antes (pode haver outra opção com o mesmo nome, de outro disco)
+    OC_BOOT_NUM=$(efibootmgr | boot_numbers | grep -vxF -f <(printf '%s\n' "$before") | head -1 || true)
+    # efibootmgr -c põe a opção nova em primeiro; devolve a ordem original e coloca a nova no fim
+    if [[ -n $order && -n $OC_BOOT_NUM ]]; then
+        efibootmgr -o "$order,$OC_BOOT_NUM" >/dev/null
+    fi
+    info "Opção '$OC_BOOT_LABEL' (Boot${OC_BOOT_NUM:-?}) criada no fim da ordem de boot; o sistema atual continua em primeiro."
+    efibootmgr | grep -E "^BootOrder|$OC_BOOT_LABEL" || true
+}
+
+# Grava a pasta EFI/OC preparada na partição EFI que o disco já tem. Só EFI/OC é escrita. Uma EFI/OC anterior é
+# copiada para a pasta de trabalho antes de ser trocada. A troca só acontece depois de a cópia nova conferir.
+ESP_DEV=''; ESP_MNT=''; ESP_OWN_MOUNT=0; ESP_OLD_BAK=''
+esp_open() {   # esp_open DISCO N: monta (ou acha montada) a partição EFI; define ESP_DEV e ESP_MNT
+    ESP_DEV=$(part_dev "$1" "$2")
+    [[ -b $ESP_DEV ]] || die "partição EFI $ESP_DEV não encontrada."
+    [[ $(blkid -p -s TYPE -o value "$ESP_DEV" 2>/dev/null || lsblk -dno FSTYPE "$ESP_DEV") == vfat ]] \
+        || die "$ESP_DEV não está em FAT; não gravo nela."
+    ESP_MNT=$(findmnt -nro TARGET -S "$ESP_DEV" | head -1 || true)
+    ESP_OWN_MOUNT=0
+    if [[ -z $ESP_MNT ]]; then
+        mount_tmp "$ESP_DEV"; ESP_MNT=$MNT; ESP_OWN_MOUNT=1
+    elif findmnt -nro OPTIONS -S "$ESP_DEV" | head -1 | tr ',' '\n' | grep -qx ro; then
+        die "$ESP_DEV está montada só para leitura em $ESP_MNT; não dá para gravar o OpenCore nela. Nada foi alterado."
+    fi
+}
+esp_close() {
+    sync
+    if (( ESP_OWN_MOUNT )); then umount "$ESP_MNT"; ESP_OWN_MOUNT=0; fi
+}
+esp_plan() {   # esp_plan: confere o espaço antes de qualquer gravação; não altera nada
+    local need_mib avail_mib old_mib=0
+    need_mib=$(( $(du -sm "$STAGED_EFI/EFI/OC" | cut -f1) + 8 ))
+    avail_mib=$(( $(df -Pk "$ESP_MNT" | awk 'NR==2 {print $4}') / 1024 ))
+    echo
+    echo "Partição EFI que já existe: $ESP_DEV, montada em $ESP_MNT, ${avail_mib} MiB livres."
+    echo "  O OpenCore preparado ocupa ${need_mib} MiB e vai para a pasta EFI/OC."
+    if [[ -e $ESP_MNT/EFI/OC ]]; then
+        old_mib=$(du -sm "$ESP_MNT/EFI/OC" | cut -f1)
+        echo "  Já existe uma EFI/OC nela (${old_mib} MiB): é guardada em $WORKDIR antes de ser trocada."
+    fi
+    # a pasta nova é gravada ao lado da antiga e só depois trocada: as duas precisam caber ao mesmo tempo
+    (( avail_mib >= need_mib )) \
+        || die "não cabe: faltam $(( need_mib - avail_mib )) MiB livres em $ESP_DEV. Nada foi alterado."
+    echo "  As outras pastas da partição (EFI/BOOT e a do sistema instalado) não são alteradas."
+}
+esp_write() {   # esp_write: grava EFI/OC na partição EFI aberta e confere
+    local new=$ESP_MNT/EFI/OC.fznovo f sp
+    info "Gravando o OpenCore em $ESP_DEV (pasta EFI/OC) ..."
+    mkdir -p "$ESP_MNT/EFI"
+    rm -rf "$new"
+    cp -r "$STAGED_EFI/EFI/OC" "$new" || { rm -rf "$new"; die "a cópia para $ESP_DEV falhou. A partição EFI ficou como estava."; }
+    sync
+    for f in OpenCore.efi config.plist; do
+        cmp -s "$STAGED_EFI/EFI/OC/$f" "$new/$f" || { rm -rf "$new"; die "verificação: $f gravado difere do preparado. A partição EFI ficou como estava."; }
+    done
+    [[ $(cd "$STAGED_EFI/EFI/OC" && find . -type f | wc -l) == "$(cd "$new" && find . -type f | wc -l)" ]] \
+        || { rm -rf "$new"; die "verificação: faltam arquivos na cópia. A partição EFI ficou como estava."; }
+    if [[ -e $ESP_MNT/EFI/OC ]]; then
+        ESP_OLD_BAK=$WORKDIR/efi-oc-anterior-$(date +%Y%m%d-%H%M%S)
+        cp -r "$ESP_MNT/EFI/OC" "$ESP_OLD_BAK"
+        rm -rf "$ESP_MNT/EFI/OC"
+        echo "  EFI/OC anterior guardada em $ESP_OLD_BAK"
+    fi
+    mv "$new" "$ESP_MNT/EFI/OC"
+    sync
+    sp=$(read_scanpolicy "$ESP_MNT/EFI/OC/config.plist")
+    echo "  EFI/OC: OpenCore.efi e config.plist conferem com o preparado, ScanPolicy=$sp"
+}
+
 mode_free() {
-    local t type id ss first last free_mib rec_min d gptbak before after n rec_n mac_n rec_end mac_start a b old p
+    local t type id ss first last free_mib rec_min d gptbak before after n rec_n=0 mac_n rec_end mac_start a b old p
+    local esp_n='' with_rec=1 with_oc=0 mac_gib=resto mac_end what
     need sgdisk mkfs.vfat partx blkid blockdev udevadm python3 sha256sum
     echo
     echo "Discos:"
@@ -888,38 +1025,107 @@ mode_free() {
     echo "Tabela atual de $t (nada aqui será alterado):"
     part_rows "$t" | sed 's/^/  /'
     echo "Maior trecho livre: setores $first a $last, $(( free_mib / 1024 )) GiB."
-    RECOVERY_BOARD=${RECOVERY_BOARD:-$SEQUOIA_BOARD}; RECOVERY_MLB=${RECOVERY_MLB:-00000000000000000}
-    first_boot_setup
-    obtain_recovery
-    rec_min=$(( $(du -sm "$RECOVERY_DIR" | cut -f1) + 64 ))
-    d=1024; (( rec_min > d )) && d=$rec_min
+    esp_n=$(esp_number "$t")
+
     echo
-    number REC_MIB "Partição CATREC, recovery (MiB)" "$d" "$rec_min"
-    (( free_mib - REC_MIB >= MIN_MAC_GIB * 1024 )) \
-        || warn "sobram $(( (free_mib - REC_MIB) / 1024 )) GiB para o macOS; o projeto só testou com ${MIN_MAC_GIB} GiB ou mais."
+    echo "O que criar no espaço livre:"
+    echo "  1) CATREC (recovery da Apple) + MACOS: duas partições novas. Para quem não tem outro instalador do macOS."
+    echo "  2) Só MACOS: uma partição nova. O instalador vem de outro disco (um macOS que já roda ou outro CATREC)."
+    while :; do ask a "Partições" "1"; [[ $a =~ ^[12]$ ]] && break; warn "opção inválida."; done
+    [[ $a == 2 ]] && with_rec=0
+
+    if [[ -n $esp_n ]]; then
+        echo
+        echo "Este disco já tem partição EFI ($(part_dev "$t" "$esp_n")). OpenCore:"
+        echo "  1) Gravar o OpenCore nessa partição EFI, na pasta EFI/OC, com uma opção própria no fim da ordem de boot."
+        echo "     O macOS deste disco passa a iniciar sem depender de outro disco. O boot do sistema atual não muda."
+        echo "  2) Não gravar: o OpenCore continua sendo o de outro disco ou pendrive."
+        while :; do ask a "OpenCore" "1"; [[ $a =~ ^[12]$ ]] && break; warn "opção inválida."; done
+        [[ $a == 1 ]] && with_oc=1
+    fi
+    if (( with_oc )); then
+        TARGET_INTERNAL=1
+        stage_efi
+        apply_menu "$STAGED_EFI" manual   # o disco não é USB: o menu por etapas só varre USB (choose_menu)
+        a=$(unhide_internal "$STAGED_EFI/EFI/OC/config.plist")
+        if [[ -n $a ]]; then
+            echo
+            echo "O config.plist desta EFI esconde do macOS o dispositivo abaixo (class-code FFFFFFFF, opção \"Esconder o NVMe\"):"
+            sed 's/^/  /' <<<"$a"
+            echo "Com essa entrada o macOS não enxerga o disco interno, que agora é o destino."
+            if yesno "Retirar essa entrada na cópia que vai para $t? (a EFI de origem não muda)" s; then
+                unhide_internal "$STAGED_EFI/EFI/OC/config.plist" aplicar >/dev/null
+                echo "  Entrada retirada."
+            else
+                warn "mantida: o macOS iniciado por este OpenCore não vai ver o disco interno."
+            fi
+        fi
+        esp_open "$t" "$esp_n"
+        esp_plan
+        esp_close
+    fi
+
+    RECOVERY_BOARD=${RECOVERY_BOARD:-$SEQUOIA_BOARD}; RECOVERY_MLB=${RECOVERY_MLB:-00000000000000000}
+    REC_MIB=0
+    if (( with_rec )); then
+        first_boot_setup
+        obtain_recovery
+        rec_min=$(( $(du -sm "$RECOVERY_DIR" | cut -f1) + 64 ))
+        d=1024; (( rec_min > d )) && d=$rec_min
+        echo
+        number REC_MIB "Partição CATREC, recovery (MiB)" "$d" "$rec_min"
+    fi
+    (( free_mib - REC_MIB > 0 )) || die "o trecho livre não comporta a partição CATREC."
+    echo
+    echo "Sobram $(( (free_mib - REC_MIB) / 1024 )) GiB para o macOS.  Enter = usar todo o resto  |  N = tamanho em GiB"
+    while :; do
+        ask mac_gib "Partição MACOS (GiB)" "resto"
+        if [[ $mac_gib == resto ]]; then
+            (( (free_mib - REC_MIB) / 1024 >= MIN_MAC_GIB )) && break
+            warn "o resto tem $(( (free_mib - REC_MIB) / 1024 )) GiB. O projeto só testou com ${MIN_MAC_GIB} GiB ou mais; o instalador da Apple pode pedir mais espaço."
+            yesno "Tentar assim mesmo?" n && break
+        elif [[ $mac_gib =~ ^[1-9][0-9]*$ ]]; then
+            if (( mac_gib * 1024 > free_mib - REC_MIB )); then warn "não cabe: máximo de $(( (free_mib - REC_MIB) / 1024 )) GiB."
+            elif (( mac_gib < MIN_MAC_GIB )); then
+                warn "o projeto só testou com ${MIN_MAC_GIB} GiB ou mais; o instalador da Apple pode pedir mais espaço."
+                yesno "Tentar com ${mac_gib} GiB assim mesmo?" n && break
+            else break; fi
+        else
+            warn "resposta inválida."
+        fi
+    done
     n=$(part_rows "$t" | awk '{print $1}' | sort -n | tail -1); n=${n:-0}
-    rec_n=$(( n + 1 )); mac_n=$(( n + 2 ))
+    if (( with_rec )); then rec_n=$(( n + 1 )); mac_n=$(( n + 2 )); what="as duas partições novas"
+    else mac_n=$(( n + 1 )); what="a partição nova"; fi
     echo
     echo "Plano (só no espaço livre):"
-    echo "  $rec_n  CATREC  FAT32  ${REC_MIB} MiB   recovery da Apple ($RECOVERY_DIR)"
-    echo "  $mac_n  MACOS   sem formato, o resto do trecho livre; o macOS formata em APFS"
+    (( with_rec )) && echo "  $rec_n  CATREC  FAT32  ${REC_MIB} MiB   recovery da Apple ($RECOVERY_DIR)"
+    if [[ $mac_gib == resto ]]; then echo "  $mac_n  MACOS   sem formato, o resto do trecho livre; o macOS formata em APFS"
+    else echo "  $mac_n  MACOS   sem formato, ${mac_gib} GiB; o macOS formata em APFS"; fi
+    (( with_oc )) && echo "  $esp_n  EFI     já existe: recebe só a pasta EFI/OC (OpenCore) e uma opção de boot no fim da ordem"
     mkdir -p "$WORKDIR"
     gptbak=$WORKDIR/gpt-$(basename "$t")-$(date +%Y%m%d-%H%M%S).bin
     sgdisk --backup="$gptbak" "$t" >/dev/null || die "não consegui guardar a tabela GPT; nada foi alterado."
     echo "  Cópia da tabela GPT atual: $gptbak"
     echo
-    read -r -p "Digite o caminho exato ($t) para criar as duas partições novas no espaço livre: " a || die "entrada encerrada."
+    read -r -p "Digite o caminho exato ($t) para criar $what no espaço livre: " a || die "entrada encerrada."
     [[ $a == "$t" ]] || die "confirmação não confere; nada foi alterado."
     [[ $(disk_identity "$t") == "$id" ]] || die "$t mudou desde a escolha (disco trocado?); nada foi alterado."
     [[ $(sgdisk -F "$t") == "$first" && $(sgdisk -E "$t") == "$last" ]] || die "o espaço livre de $t mudou; nada foi alterado."
     before=$(part_rows "$t")
 
-    info "Criando as partições $rec_n (CATREC) e $mac_n (MACOS) ..."
-    sgdisk -n"$rec_n":"$first":+"${REC_MIB}"M -t"$rec_n":0700 -c"$rec_n":CATREC "$t" >/dev/null
-    rec_end=$(sgdisk -i "$rec_n" "$t" | sed -n 's/^Last sector: \([0-9]*\).*/\1/p')
-    mac_start=$(( (rec_end / 2048 + 1) * 2048 ))
-    (( mac_start < last )) || die "não sobrou espaço para a partição MACOS (restaure com: sgdisk --load-backup=$gptbak $t)."
-    sgdisk -n"$mac_n":"$mac_start":"$last" -t"$mac_n":af00 -c"$mac_n":MACOS "$t" >/dev/null
+    mac_start=$first
+    if (( with_rec )); then
+        info "Criando as partições $rec_n (CATREC) e $mac_n (MACOS) ..."
+        sgdisk -n"$rec_n":"$first":+"${REC_MIB}"M -t"$rec_n":0700 -c"$rec_n":CATREC "$t" >/dev/null
+        rec_end=$(sgdisk -i "$rec_n" "$t" | sed -n 's/^Last sector: \([0-9]*\).*/\1/p')
+        mac_start=$(( (rec_end / 2048 + 1) * 2048 ))
+        (( mac_start < last )) || die "não sobrou espaço para a partição MACOS (restaure com: sgdisk --load-backup=$gptbak $t)."
+    else
+        info "Criando a partição $mac_n (MACOS) ..."
+    fi
+    if [[ $mac_gib == resto ]]; then mac_end=$last; else mac_end=+${mac_gib}G; fi
+    sgdisk -n"$mac_n":"$mac_start":"$mac_end" -t"$mac_n":af00 -c"$mac_n":MACOS "$t" >/dev/null
     after=$(part_rows "$t")
     while IFS= read -r old; do
         grep -qxF "$old" <<<"$after" || die "a partição '$old' mudou. Restaure a tabela com: sgdisk --load-backup=$gptbak $t"
@@ -927,40 +1133,72 @@ mode_free() {
     echo "  Partições antigas: iguais às de antes"
     partx -a "$t" 2>/dev/null || partx -u "$t" 2>/dev/null || true
     udevadm settle
-    wait_part "$(part_dev "$t" "$rec_n")"; wait_part "$(part_dev "$t" "$mac_n")"
+    (( with_rec )) && wait_part "$(part_dev "$t" "$rec_n")"
+    wait_part "$(part_dev "$t" "$mac_n")"
     dd if=/dev/zero of="$(part_dev "$t" "$mac_n")" bs=1M count=16 conv=fsync status=none
 
-    info "Gravando o recovery na partição CATREC ..."
-    p=$(part_dev "$t" "$rec_n")
-    mkfs.vfat -F32 -n CATREC "$p" >/dev/null
-    mount_tmp "$p"
-    copy_mac_tools "$MNT"
-    cp -r "$RECOVERY_DIR" "$MNT/com.apple.recovery.boot"
-    printf '%s' "$MENU_LABEL" > "$MNT/com.apple.recovery.boot/.contentDetails"
-    sync; umount "$MNT"
-    mount_tmp "$p" ro
-    a=$(sha256sum "$RECOVERY_DIR/BaseSystem.dmg" | cut -d' ' -f1)
-    b=$(sha256sum "$MNT/com.apple.recovery.boot/BaseSystem.dmg" | cut -d' ' -f1)
-    [[ $a == "$b" ]] || die "verificação: BaseSystem.dmg gravado difere do original."
-    cmp -s "$RECOVERY_DIR/BaseSystem.chunklist" "$MNT/com.apple.recovery.boot/BaseSystem.chunklist" \
-        || die "verificação: chunklist gravado difere do original."
-    echo "  CATREC: BaseSystem.dmg confere, sha256 ${a:0:16}..."
-    unmount_all
+    if (( with_rec )); then
+        info "Gravando o recovery na partição CATREC ..."
+        p=$(part_dev "$t" "$rec_n")
+        mkfs.vfat -F32 -n CATREC "$p" >/dev/null
+        mount_tmp "$p"
+        copy_mac_tools "$MNT"
+        cp -r "$RECOVERY_DIR" "$MNT/com.apple.recovery.boot"
+        printf '%s' "$MENU_LABEL" > "$MNT/com.apple.recovery.boot/.contentDetails"
+        sync; umount "$MNT"
+        mount_tmp "$p" ro
+        a=$(sha256sum "$RECOVERY_DIR/BaseSystem.dmg" | cut -d' ' -f1)
+        b=$(sha256sum "$MNT/com.apple.recovery.boot/BaseSystem.dmg" | cut -d' ' -f1)
+        [[ $a == "$b" ]] || die "verificação: BaseSystem.dmg gravado difere do original."
+        cmp -s "$RECOVERY_DIR/BaseSystem.chunklist" "$MNT/com.apple.recovery.boot/BaseSystem.chunklist" \
+            || die "verificação: chunklist gravado difere do original."
+        echo "  CATREC: BaseSystem.dmg confere, sha256 ${a:0:16}..."
+        unmount_all
+    fi
     a=$(sgdisk -v "$t" 2>&1 || true)
     [[ $a == *'No problems found'* ]] || die "verificação: a tabela GPT tem problemas. Restaure com: sgdisk --load-backup=$gptbak $t"
     echo "  GPT: sem problemas"
     part_rows "$t" | sed 's/^/  /'
     info "Partições prontas em $t."
-    cat <<EOF
 
-Próximos passos (instalação manual):
-  1. Inicie pelo OpenCore que já usa (disco/pendrive). O config.plist dele não pode esconder $t.
-  2. Para a versão exata (ex.: 15.8.3), no macOS que já roda: bash /Volumes/CATREC/fzmac/fzmac-sequoia.command 15.8.3
-     Ele baixa o instalador completo da Apple, formata a partição MACOS em APFS e abre o instalador.
-  3. Sem outro macOS: no menu do OpenCore escolha "${MENU_LABEL}" (CATREC), Disk Utility > partição MACOS > Erase,
-     APFS, e Reinstall macOS. O recovery instala a versão mais recente que a Apple entrega para ele.
-  Para desfazer: apague as partições $rec_n e $mac_n ou restaure a tabela com: sgdisk --load-backup=$gptbak $t
-EOF
+    if (( with_oc )); then
+        esp_open "$t" "$esp_n"
+        esp_write
+        esp_close
+        register_oc_option "$t" "$esp_n"
+    fi
+
+    echo
+    echo "Próximos passos (instalação manual):"
+    if (( with_oc )) && [[ -n $OC_BOOT_NUM ]]; then
+        echo "  1. O OpenCore deste disco está na opção de boot '$OC_BOOT_LABEL' (Boot$OC_BOOT_NUM), no fim da ordem: o sistema atual"
+        echo "     continua iniciando primeiro. Para entrar no OpenCore, escolha essa opção no menu de boot do firmware"
+        echo "     ou, pelo Linux, marque-a só para o próximo boot: efibootmgr -n $OC_BOOT_NUM"
+        echo "     O menu desse OpenCore mostra também os sistemas e instaladores dos outros discos ligados."
+    elif (( with_oc )); then
+        echo "  1. O OpenCore deste disco está gravado em EFI/OC de $(part_dev "$t" "$esp_n"). Crie a opção de boot com o comando"
+        echo "     mostrado acima e escolha-a no menu de boot do firmware."
+        echo "     O menu desse OpenCore mostra também os sistemas e instaladores dos outros discos ligados."
+    else
+        echo "  1. Inicie pelo OpenCore que já usa (disco/pendrive). O config.plist dele não pode esconder $t."
+    fi
+    if (( with_rec )); then
+        echo "  2. Para a versão exata (ex.: 15.8.3), no macOS que já roda: bash /Volumes/CATREC/fzmac/fzmac-sequoia.command 15.8.3"
+        echo "     Ele baixa o instalador completo da Apple, formata a partição MACOS em APFS e abre o instalador."
+        echo "  3. Sem outro macOS: no menu do OpenCore escolha \"${MENU_LABEL}\" (CATREC), Disk Utility > partição MACOS > Erase,"
+        echo "     APFS, e Reinstall macOS. O recovery instala a versão mais recente que a Apple entrega para ele."
+        echo "  Para desfazer: apague as partições $rec_n e $mac_n ou restaure a tabela com: sgdisk --load-backup=$gptbak $t"
+    else
+        echo "  2. No macOS que já roda no outro disco, rode o fzmac-sequoia.command (pasta mac/ deste pacote; no disco feito pelo"
+        echo "     instalador ela está em /Volumes/CATREC/fzmac): bash fzmac-sequoia.command 15.8.3"
+        echo "     Ele baixa o instalador completo da Apple, formata a partição MACOS em APFS e abre o instalador."
+        echo "  3. Ou inicie o recovery de outro disco (CATREC), Disk Utility > partição MACOS > Erase, APFS, e Reinstall macOS."
+        echo "  Para desfazer: apague a partição $mac_n ou restaure a tabela com: sgdisk --load-backup=$gptbak $t"
+    fi
+    if (( with_oc )); then
+        echo "  Para tirar o OpenCore: apague a pasta EFI/OC de $(part_dev "$t" "$esp_n")${OC_BOOT_NUM:+ e a opção de boot (efibootmgr -b $OC_BOOT_NUM -B)}."
+        [[ -n $ESP_OLD_BAK ]] && echo "  A EFI/OC que estava lá antes ficou em $ESP_OLD_BAK"
+    fi
     first_boot_notes
 }
 
@@ -1168,7 +1406,7 @@ echo "  2) Arquivo de imagem (.img)"
 echo "  3) Gravar imagem pronta em um disco"
 echo "  4) Testar o boot de um disco ou imagem numa VM"
 echo "  5) Montar o pacote para abrir uma issue no projeto (opcional)"
-echo "  6) Espaço livre de um disco que já tem outro sistema (só cria partições novas; não apaga nada)"
+echo "  6) Espaço livre de um disco que já tem outro sistema (só cria partições novas; OpenCore na EFI que já existe)"
 echo "  0) Sair"
 echo
 while :; do

@@ -17,11 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: bash -n
-        run: bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command tools/package.sh
+        run: bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command tools/package.sh tests/opcao6.sh
       - name: shellcheck
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
-          shellcheck -S warning fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command tools/package.sh
+          shellcheck -S warning fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command tools/package.sh tests/opcao6.sh
 
   python:
     name: Python (compilação e plan nos perfis)
@@ -39,10 +39,20 @@ jobs:
       - name: plan em todos os perfis
         run: for p in tests/perfis/*.json; do echo "== $p"; python fzmac_hw.py plan --profile "$p" >/dev/null; done
 
+  option6:
+    name: Opção 6 num disco de imagem (FAT32)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: ferramentas
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gdisk dosfstools
+      - name: tests/opcao6.sh
+        run: sudo tests/opcao6.sh
+
   package:
     name: Empacotar (teste)
     runs-on: ubuntu-24.04
-    needs: [shell, python]
+    needs: [shell, python, option6]
     steps:
       - uses: actions/checkout@v4
       - name: build

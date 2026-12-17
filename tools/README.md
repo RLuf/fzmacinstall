@@ -8,7 +8,7 @@
 ## How to use
 
 ```bash
-tools/package.sh 1.13     # version without the leading "v"
+tools/package.sh 1.14     # version without the leading "v"
 ```
 
 The release workflow (`.github/workflows/release.yml`) calls it when a `vN.NN` tag is pushed. `dist/` is generated and is not versioned.

@@ -7,7 +7,7 @@ Instructions for AI agents working on this repository.
 
 `fzmacinstall` builds a bootable external disk with macOS (Apple's recovery + OpenCore) and generates the OpenCore EFI for the target hardware. It serves any user and any hardware, not one specific machine.
 
-- `fzmacinstall.sh` (bash, runs as root): menu (install, switch the OpenCore menu, build the issue bundle), disk checks, partitioning, writing with read-back and VM.
+- `fzmacinstall.sh` (bash, runs as root): menu (install, switch the OpenCore menu, build the issue bundle), disk checks, partitioning, writing with read-back and VM. Option 6 (`mode_free`) adds partitions to the free space of a disk in use and can write OpenCore into the EFI partition that disk already has (`esp_open`, `esp_plan`, `esp_write`, `register_oc_option`): only `EFI/OC` is written there.
 - `fzmac_hw.py` (Python 3.7+, standard library only): `--identity-from`, `collect`, `plan`, `build`, `validate`, `menu`, `ai-review`.
 - `fzmac_bootdiag.py` (Python 3.7+, stdlib): `logs` and `ajustar` (`slide`, `ProvideMaxSlide`, `ForceExitBootServices`).
 - `fzmac_video_exp.py` (Python 3.7+, stdlib): `make`, `arm`, `remove` for a GPU experiment in an isolated `EFI/OCX` instance.
@@ -29,7 +29,10 @@ Instructions for AI agents working on this repository.
 bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command
 python3 -m py_compile fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_issue.py
 for p in tests/perfis/*.json; do python3 fzmac_hw.py plan --profile "$p"; done
+sudo tests/opcao6.sh        # option 6 on a 3 GiB disk image, with a test firmware; touches no real disk
 ```
+
+Any change to `mode_free` or to the functions it calls must keep `tests/opcao6.sh` passing and add a check for the new behavior. In a container without a FAT driver, `FZ_TEST_NO_FAT=1` swaps FAT for ext4 inside the test only.
 
 Build and validate a test EFI (reuses or downloads OpenCore and the kexts into the cache):
 
@@ -57,6 +60,6 @@ Real-hardware evidence lives in `tests/evidencias/pop-real/`. The knowledge base
 - Every relevant change updates `AGENTS.md`, `CHANGELOG.md`, `README.md` (English, the main one) and `README.pt-BR.md`; when one README changes, change the other.
 - A stable version gets an annotated `vN.NN` tag, with the changelog updated and the tests run. `VERSION=` in `fzmacinstall.sh` must equal the tag (without the `v`); pushing the tag triggers `.github/workflows/release.yml`, which tests, packages with `tools/package.sh` and publishes the release with the notes taken from the changelog (the release fails without an entry for the version).
 - The release can also be started by hand from the `Release` workflow (Actions → Release → Run workflow, field `tag` = `vN.NN`): GitHub creates the tag on the `main` commit and publishes.
-- CI in `.github/workflows/ci.yml`; `dist/` is generated and is not versioned.
+- CI in `.github/workflows/ci.yml` (shell, Python, option 6 on a disk image, package); `dist/` is generated and is not versioned.
 - A recovery point (branch `backup/YYYY-MM-DD-context`, tag or bundle) before any destructive operation.
 - Never version `lab/`, local history folders (`archived/`, `historico/`) or secrets.
