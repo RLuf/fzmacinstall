@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
 # fzmac-issue.command: monta o pacote de diagnóstico no macOS e abre a issue já preenchida.
 # Uso (no Terminal do macOS):   bash /Volumes/CATREC/fzmac/fzmac-issue.command
 # O fzmacinstall copia este arquivo para a pasta fzmac da partição CATREC, que o macOS monta sozinho.

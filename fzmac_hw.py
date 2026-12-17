@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
 """fzmac_hw.py: detecta o hardware e gera a pasta EFI nativa do OpenCore.
 
 Subcomandos:
@@ -16,7 +17,7 @@ Subcomandos:
 Opção geral, antes do subcomando:  --identity-from CONFIG.plist   (build) mantém serial, MLB, UUID e ROM de uma EFI já em uso
 
 As regras seguem o OpenCore Install Guide da Dortania. Compatível com Python 3.7+.
-Autor: Roger Luft (com o Fabio)  |  Licença: GPLv2
+Author: Roger Luft (with Fabio)  |  License: GPL-2.0-only
 """
 import argparse
 import base64

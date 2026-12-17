@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
 """fzmac_bootdiag.py - diagnóstico de boot do OpenCore para qualquer máquina.
 
 Só usa a biblioteca padrão (Python 3.7+). Não grava em disco nenhum, exceto no

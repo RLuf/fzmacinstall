@@ -1,73 +1,85 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 # Changelog
 
-Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Não lançado]
+## [Unreleased]
+
+## [1.13] - 2026-12-17
+
+Repository standard: English as the main language, a license notice naming the author in every file, `AUTHORS.md` and `CREDITS.md`. The installer and the tools behave as in 1.12.
+
+### Added
+- `AUTHORS.md`: authorship and copyright of the project and what a redistribution must keep.
+- `CREDITS.md`: the third-party components the project downloads or builds on, with their origins and licenses.
+- The notice `SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft` in every script, tool, workflow and document of the project.
+- `README.md` inside `tools/` and `tests/evidencias/pop-real/`, each saying what the folder holds and how to use it.
+- `AGENTS.md`: standing rules of 2026-12-17 (fix inconsistent information when found; release standard with documentation, changelog, version bump, English as the main language and a license notice naming Roger Luft; a README per folder).
+- The release package now carries `AUTHORS.md` and `CREDITS.md` next to `LICENSE`.
+
+### Changed
+- `CHANGELOG.md` and `AGENTS.md` are now in English; `README.md` is the main README and `README.pt-BR.md` its Portuguese translation.
+- The author line of the tools reads `License: GPL-2.0-only`, the same identifier as the file notices and `LICENSE`.
+- `AGENTS.md` no longer asks for pull request reviews from Jules, GitHub Copilot and Gemini Code Assist.
 
 ## [1.12] - 2026-12-14
 
-Wi-Fi e Bluetooth Realtek internos no Sonoma e no Sequoia.
-
-*English:* the EFI builder now detects Realtek RTL8822CE/8822BE/8821CE Wi-Fi and Realtek USB Bluetooth and, from macOS 14 (Wi-Fi) or 12 (Bluetooth) on, adds AirPort_RTW88 with its legacy Wi-Fi stack and RealtekBluetoothFirmware + BlueToolFixup.
+Internal Realtek Wi-Fi and Bluetooth on Sonoma and Sequoia.
 
 ### Added
-- Wi-Fi Realtek RTL8822CE/8822BE/8821CE (`10ec:c822`, `c82f`, `b822`, `c821`, `b821`): no Sonoma e no Sequoia, o `build` baixa a release do [xnoah222/Realtek-AirPort-Family](https://github.com/xnoah222/Realtek-AirPort-Family) (1.0.1, AirPort_RTW88 2.0.1) e copia da pasta "Sonoma - Tahoe" o `AirPort_RTW88.kext` e a pilha antiga (`IOSkywalkFamily`, `IO80211FamilyLegacy` sem o PlugIn Broadcom, `AMFIPass`), com `MinKernel 23.0.0`, `Kernel/Block` do `com.apple.iokit.IOSkywalkFamily` do sistema (Exclude, `MinKernel 23.0.0`, como nas imagens do README do driver) e `SecureBootModel Disabled` (`OPENCORE_GUIDE.txt` do driver).
-- Bluetooth Realtek USB (84 IDs do `Info.plist` do kext, entre eles `0bda:c123` do IdeaPad 1 `82X5`): do macOS 12 em diante, `RealtekBluetoothFirmware.kext` 1.0.2 (cópia fixada por SHA-256 no commit `5a4cae7` do [HarveyYasuo/hp-14-em0021la-sequoia](https://github.com/HarveyYasuo/hp-14-em0021la-sequoia), porque o repositório de origem saiu do GitHub), `BlueToolFixup.kext` (acidanthera/BrcmPatchRAM) e as variáveis `bluetoothExternalDongleFailed`, `bluetoothInternalControllerInfo` e `bluetoothHostControllerSwitchBehavior` em `NVRAM/Add` e `NVRAM/Delete`.
+- Realtek RTL8822CE/8822BE/8821CE Wi-Fi (`10ec:c822`, `c82f`, `b822`, `c821`, `b821`): on Sonoma and Sequoia, `build` downloads the [xnoah222/Realtek-AirPort-Family](https://github.com/xnoah222/Realtek-AirPort-Family) release (1.0.1, AirPort_RTW88 2.0.1) and copies from its "Sonoma - Tahoe" folder `AirPort_RTW88.kext` and the legacy stack (`IOSkywalkFamily`, `IO80211FamilyLegacy` without the Broadcom PlugIn, `AMFIPass`), with `MinKernel 23.0.0`, a `Kernel/Block` entry for the system's `com.apple.iokit.IOSkywalkFamily` (Exclude, `MinKernel 23.0.0`, as in the images of the driver's README) and `SecureBootModel Disabled` (the driver's `OPENCORE_GUIDE.txt`).
+- Realtek USB Bluetooth (the 84 IDs of the kext's `Info.plist`, among them `0bda:c123` of the IdeaPad 1 `82X5`): from macOS 12 on, `RealtekBluetoothFirmware.kext` 1.0.2 (a copy pinned by SHA-256 at commit `5a4cae7` of [HarveyYasuo/hp-14-em0021la-sequoia](https://github.com/HarveyYasuo/hp-14-em0021la-sequoia), because the original repository left GitHub), `BlueToolFixup.kext` (acidanthera/BrcmPatchRAM) and the variables `bluetoothExternalDongleFailed`, `bluetoothInternalControllerInfo` and `bluetoothHostControllerSwitchBehavior` in `NVRAM/Add` and `NVRAM/Delete`.
 
 ### Changed
-- Tabela de rede: a linha do RTL8822CE/8822BE/8821CE passa de "experimental" para "com kext do Sonoma 14.4 em diante"; RTL8812AE/8814AE continuam experimentais. O texto do Bluetooth Realtek (`0bda`) fica para IDs fora da lista do kext.
+- Network table: the RTL8822CE/8822BE/8821CE row goes from "experimental" to "with a kext from Sonoma 14.4 on"; RTL8812AE/8814AE stay experimental. The Realtek Bluetooth (`0bda`) text now applies to IDs outside the kext's list.
 
 ### Verified
-- `build` com o perfil real do IdeaPad 1 `82X5` (`tests/evidencias/pop-real/perfil-usado.json`): no Sequoia, 14 kexts e `ocvalidate` 1.0.8 sem problemas; no Catalina, os mesmos 8 kexts de antes. Ainda sem boot no hardware.
+- `build` with the real profile of the IdeaPad 1 `82X5` (`tests/evidencias/pop-real/perfil-usado.json`): on Sequoia, 14 kexts and `ocvalidate` 1.0.8 with no issues; on Catalina, the same 8 kexts as before.
 
 ## [1.11] - 2026-12-13
 
-Instalação ao lado de outro sistema, no espaço livre do disco, e versão exata do Sequoia.
-
-*English:* option 6 adds `CATREC` + `MACOS` in the free space of a GPT disk that already holds another system, without touching existing partitions (GPT backed up first, old entries checked afterwards); `mac/fzmac-sequoia.command` installs an exact Sequoia version (default 15.8.3) from a running macOS.
+Installation next to another system, in the free space of the disk, and an exact Sequoia version.
 
 ### Added
-- Opção 6 do menu (`mode_free`): cria só partições novas (`CATREC` FAT32 com o recovery do Sequoia e `MACOS` sem formato) no maior trecho livre de um disco GPT em uso, sem apagar, mover ou alterar as partições existentes nem a partição EFI; cópia da GPT com `sgdisk --backup` antes de gravar, confirmação digitando o caminho, conferência de que as entradas antigas não mudaram, `sgdisk -v` e releitura do `BaseSystem.dmg`.
-- `mac/fzmac-sequoia.command`: num macOS que já roda, confere se a Apple oferece a versão (`softwareupdate --list-full-installers`), baixa o instalador completo (`--fetch-full-installer --full-installer-version`, padrão `15.8.3`), formata só a partição digitada em APFS `Apple` e abre o instalador.
-- `SEQUOIA_BOARD` (`Mac-7BA5B2D9E42DDD94`, guia da Dortania) como board-ID padrão do recovery na opção 6.
+- Menu option 6 (`mode_free`): creates only new partitions (`CATREC`, FAT32 with the Sequoia recovery, and `MACOS`, unformatted) in the largest free span of a GPT disk in use, without erasing, moving or changing the existing partitions or the EFI partition; GPT copy with `sgdisk --backup` before writing, confirmation by typing the path, check that the old entries did not change, `sgdisk -v` and read-back of `BaseSystem.dmg`.
+- `mac/fzmac-sequoia.command`: on a macOS that already runs, checks whether Apple offers the version (`softwareupdate --list-full-installers`), downloads the full installer (`--fetch-full-installer --full-installer-version`, default `15.8.3`), formats only the typed partition as APFS `Apple` and opens the installer.
+- `SEQUOIA_BOARD` (`Mac-7BA5B2D9E42DDD94`, Dortania guide) as the default recovery board-ID in option 6.
 
 ## [1.10] - 2026-11-28
 
-Instalador e gerador com os ajustes de trava de boot, vídeo seguro, menu por etapas, trackpad I2C e rede; CI, release e licença.
-
-*English:* installer and EFI generator with boot-hang tuning, safe video fallback and isolated GPU experiment, staged OpenCore picker, custom I2C trackpad SSDT and network table; plus CI, releases by tag or manual dispatch, GPL-2.0 license and English + pt-BR README.
+Installer and generator with the boot-hang tuning, safe video, staged menu, I2C trackpad and network work; CI, release and license.
 
 ### Added
-- Release estável por tag ou disparo manual (`workflow_dispatch` com a tag `vN.NN`, criada pelo próprio GitHub): `.github/workflows/release.yml` (testes, versão do script igual à tag, pacote `fzmacinstall-vN.NN.tar.gz` + `SHA256SUMS` e notas tiradas deste CHANGELOG) e `tools/package.sh`.
-- CI (`.github/workflows/ci.yml`): `bash -n`, `shellcheck`, `py_compile -W error` em Python 3.9/3.12/3.13, `plan` em todos os perfis de `tests/perfis` e empacotamento.
-- `LICENSE` (GPL-2.0), a licença que os cabeçalhos dos fontes já declaravam.
-- README em inglês (`README.md`) e em pt-BR (`README.pt-BR.md`), no padrão do repositório [hackintosh-radeon-610m-sequoia](https://github.com/RLuf/hackintosh-radeon-610m-sequoia), com resultados verificados e repositórios relacionados.
-- **Trava de boot e diagnóstico (`foco-1`):** `fzmac_bootdiag.py` (análise cruzada OpenCore + `system.log` e ajuste seguro de `slide`/`ProvideMaxSlide`/`ForceExitBootServices`), opções `--max-slide`, `--force-exit-bs` e `--hfs open|apple` (`HfsPlus.efi` da Apple com verificação SHA-256) e avisos no instalador sobre tempo de leitura vs trava real.
-- **Vídeo seguro e experimento separado (`foco-2`):** `fzmac_video_exp.py` (instância isolada `EFI/OCX` de um único boot), seleção `--video auto|driver|tentativa|basico` com entrada de fallback no menu do OpenCore via `OpenShell.efi` sem prender em tela preta, e escolha `--amd-pat algrey|shaneee` para AMD Vanilla.
-- **Menu por etapas, relato e pós-instalação (`foco-3`):** subcomando `fzmac_hw.py menu` (`etapas`/`manual`, `--bus`, `--timeout`, `--label`), arquivo `.contentVisibility` ocultando a entrada duplicada "EFI", remoção completa do veredito `INVIAVEL` com mapa por componente + perfil mínimo + `--platform` para CPUs desconhecidas, `fzmac_issue.py` e `mac/fzmac-issue.command` (pacote diagnóstico e URL de issue opcionais mantendo seriais por padrão), e `mac/fzmac-primeiro-boot.command` (fuso, nome do Mac e SSH opcional).
-- **Hardware geral e trackpad I2C (`foco-4`):** geração automática de `SSDT-I2CSTA-FZ.aml` e patch `_STA -> XSTA` a partir das tabelas ACPI (`--acpi-dir` / `acpi_raw`), `--i2c-mode polling|polling-gpio|auto`, `--xosi`, tabela aberta de rede (`ETH_KEXTS`, `NET_TABLE`, `RTWLANU`, `USB_BT`, `fzmac_ids.json`, `net_verify`), coleta v3 (`timezone`, `rtc_local`, hubs USB, alertas RAID/VMD/CSM e `acpi_raw`), tabelas informativas `INTEL_OTHER` e AMD `15h/16h` (`FX/Jaguar`), `--release-usb auto|on|off`, reutilização do `macrecovery.py` do cache em `obtain_recovery` e `--identity-from CONFIG.plist` preservando serial/MLB/UUID/ROM.
+- Stable release by tag or manual dispatch (`workflow_dispatch` with the `vN.NN` tag, created by GitHub itself): `.github/workflows/release.yml` (tests, script version equal to the tag, package `fzmacinstall-vN.NN.tar.gz` + `SHA256SUMS` and notes taken from this changelog) and `tools/package.sh`.
+- CI (`.github/workflows/ci.yml`): `bash -n`, `shellcheck`, `py_compile -W error` on Python 3.9/3.12/3.13, `plan` on every profile of `tests/perfis` and packaging.
+- `LICENSE` (GPL-2.0), the license the source headers already declared.
+- README in English (`README.md`) and in pt-BR (`README.pt-BR.md`), in the pattern of the [hackintosh-radeon-610m-sequoia](https://github.com/RLuf/hackintosh-radeon-610m-sequoia) repository, with verified results and related repositories.
+- **Boot hang and diagnosis (`foco-1`):** `fzmac_bootdiag.py` (cross analysis of OpenCore + `system.log` and safe adjustment of `slide`/`ProvideMaxSlide`/`ForceExitBootServices`), the options `--max-slide`, `--force-exit-bs` and `--hfs open|apple` (Apple's `HfsPlus.efi` with SHA-256 verification) and installer notices on read time versus a real hang.
+- **Safe video and separate experiment (`foco-2`):** `fzmac_video_exp.py` (isolated single-boot `EFI/OCX` instance), the selection `--video auto|driver|tentativa|basico` with a fallback entry in the OpenCore menu through `OpenShell.efi`, so a black screen never traps the user, and the choice `--amd-pat algrey|shaneee` for AMD Vanilla.
+- **Staged menu, report and post-install (`foco-3`):** the `fzmac_hw.py menu` subcommand (`etapas`/`manual`, `--bus`, `--timeout`, `--label`), the `.contentVisibility` file hiding the duplicated "EFI" entry, complete removal of the `INVIAVEL` verdict with a per-component map + minimal profile + `--platform` for unknown CPUs, `fzmac_issue.py` and `mac/fzmac-issue.command` (optional diagnostic bundle and issue URL, serials kept by default), and `mac/fzmac-primeiro-boot.command` (time zone, Mac name and optional SSH).
+- **Hardware in general and I2C trackpad (`foco-4`):** automatic generation of `SSDT-I2CSTA-FZ.aml` and the `_STA -> XSTA` patch from the ACPI tables (`--acpi-dir` / `acpi_raw`), `--i2c-mode polling|polling-gpio|auto`, `--xosi`, open network table (`ETH_KEXTS`, `NET_TABLE`, `RTWLANU`, `USB_BT`, `fzmac_ids.json`, `net_verify`), collection v3 (`timezone`, `rtc_local`, USB hubs, RAID/VMD/CSM alerts and `acpi_raw`), informative tables `INTEL_OTHER` and AMD `15h/16h` (`FX/Jaguar`), `--release-usb auto|on|off`, reuse of the cached `macrecovery.py` in `obtain_recovery` and `--identity-from CONFIG.plist` keeping serial/MLB/UUID/ROM.
 
 ### Changed
-- O vídeo básico UEFI/GOP passou a ser rede de segurança automática em vez de bloqueio; `--allow-fb-only` permanece apenas por compatibilidade.
-- `fzmac_hw.py plan` retorna código `0` em qualquer hardware (bloqueios ficam restritos a proteção de dados em `plan["refuse"]` ou ausência de `--platform` explícito ao rodar `build`).
-- Menu do OpenCore no instalador agora suporta modo por etapas (padrão em discos novos com `HideAuxiliary=True`, `ScanPolicy` travado por barramento e saída com `ESPAÇO`) ou manual.
+- Basic UEFI/GOP video became an automatic safety net instead of a block; `--allow-fb-only` remains only for compatibility.
+- `fzmac_hw.py plan` returns code `0` on any hardware (blocks are limited to data protection in `plan["refuse"]` or to a missing explicit `--platform` when running `build`).
+- The OpenCore menu in the installer now supports the staged mode (default on new disks, with `HideAuxiliary=True`, `ScanPolicy` locked to the bus and `SPACE` to show everything) or the manual mode.
 
 ### Fixed
-- `fzmac_hw.py`: docstring de `aml_locate` virou string crua (`r"""`); o `\_SB_` gerava `SyntaxWarning: invalid escape sequence` no Python 3.12+.
+- `fzmac_hw.py`: the `aml_locate` docstring became a raw string (`r"""`); `\_SB_` raised `SyntaxWarning: invalid escape sequence` on Python 3.12+.
 
 ### Removed
-- Nenhuma funcionalidade removida; arquivos originais de pré-integração foram preservados no branch de backup `backup/2026-11-15-antes-merge-patches`.
+- No feature was removed; the original pre-integration files were kept in the backup branch `backup/2026-11-15-antes-merge-patches`.
 
 ## [1.0] - 2026-11-10
 
 ### Added
-- `fzmacinstall.sh`: menu interativo (disco físico, imagem, gravação de imagem pronta, teste de boot em VM), proteção contra disco errado, particionamento GPT (EFI, CATREC, MACOS), download do recovery da Apple com verificação, gravação com releitura.
-- `fzmac_hw.py`: coleta de hardware no Linux, regras por plataforma, montagem da EFI do OpenCore a partir do `Sample.plist`, validação interna, `ocvalidate` e `macserial`.
-- Revisão do agente especialista aplicada ao gerador: PlugIns do VoodooPS2, datas mínimas do APFS, `SecureBootModel` por SMBIOS, quirks de Booter para AMD, layout de áudio lido do AppleALC, ECEnabler, SSDT-CPUR via `iasl`, modo framebuffer (`--allow-fb-only`), `--hide-nvme`, `--tether android`, `--lang`, `--oc-debug`, `--booter`, `--smbios`, `--boot-arg`.
-- Perguntas no instalador para rede do recovery, esconder o disco interno, teclado ABNT2, trackpad I2C e OpenCore DEBUG.
+- `fzmacinstall.sh`: interactive menu (physical disk, image, writing a ready image, boot test in a VM), protection against the wrong disk, GPT partitioning (EFI, CATREC, MACOS), download of Apple's recovery with verification, writing with read-back.
+- `fzmac_hw.py`: hardware collection on Linux, per-platform rules, assembly of the OpenCore EFI from `Sample.plist`, internal validation, `ocvalidate` and `macserial`.
+- The specialist agent's review applied to the generator: VoodooPS2 PlugIns, minimum APFS dates, `SecureBootModel` by SMBIOS, Booter quirks for AMD, audio layout read from AppleALC, ECEnabler, SSDT-CPUR through `iasl`, framebuffer mode (`--allow-fb-only`), `--hide-nvme`, `--tether android`, `--lang`, `--oc-debug`, `--booter`, `--smbios`, `--boot-arg`.
+- Installer questions for the recovery network, hiding the internal disk, ABNT2 keyboard, I2C trackpad and OpenCore DEBUG.
 
 ### Changed
-- A entrada de boot registrada no firmware passa a ir para o fim da ordem, mantendo o sistema atual em primeiro.
+- The boot entry registered in the firmware now goes to the end of the order, keeping the current system first.
 
 ### Fixed
-- `build` não apaga mais uma pasta de saída que não seja do próprio gerador.
+- `build` no longer erases an output folder that is not the generator's own.

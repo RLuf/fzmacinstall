@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
 # fzmac-primeiro-boot.command: ajustes do primeiro boot do macOS instalado pelo fzmacinstall.
 # Uso (no Terminal do macOS, depois de criar o seu usuário):
 #     bash /Volumes/CATREC/fzmac/fzmac-primeiro-boot.command            faz os ajustes, perguntando um por um

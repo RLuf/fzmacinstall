@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
 """fzmac_issue.py: monta o pacote de diagnóstico e o link de uma issue já preenchida. É opcional.
 
 Nada é enviado sozinho. O programa cria um arquivo .zip e mostra um endereço; quem abre a página, anexa o
@@ -15,7 +16,7 @@ Uso:
   --mask     troca os números de série por marcas. O padrão é MANTER: o projeto pede os números para analisar.
 
 Só biblioteca padrão; Python 3.7+.
-Autor: Roger Luft (com o Fabio)  |  Licença: GPLv2
+Author: Roger Luft (with Fabio)  |  License: GPL-2.0-only
 """
 import argparse
 import datetime

@@ -1,30 +1,29 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 # AGENTS.md
 
-Instruções para agentes de IA que trabalham neste repositório.
+Instructions for AI agents working on this repository.
 
-## O projeto
+## The project
 
-`fzmacinstall` cria um disco externo bootável com macOS (recovery da Apple + OpenCore) e gera a EFI do OpenCore para o hardware de destino. Serve para qualquer usuário e qualquer hardware, não para uma máquina específica.
+`fzmacinstall` builds a bootable external disk with macOS (Apple's recovery + OpenCore) and generates the OpenCore EFI for the target hardware. It serves any user and any hardware, not one specific machine.
 
-- `fzmacinstall.sh` (bash, roda como root): menu (instalar, alternar menu do OpenCore, gerar pacote de issue), checagens de disco, particionamento, gravação com releitura e VM.
-- `fzmac_hw.py` (Python 3.7+, só biblioteca padrão): `--identity-from`, `collect`, `plan`, `build`, `validate`, `menu`, `ai-review`.
-- `fzmac_bootdiag.py` (Python 3.7+, stdlib): `logs` e `ajustar` (`slide`, `ProvideMaxSlide`, `ForceExitBootServices`).
-- `fzmac_video_exp.py` (Python 3.7+, stdlib): `make`, `arm`, `remove` para experimento de GPU em instância isolada `EFI/OCX`.
-- `fzmac_issue.py` (Python 3.7+, stdlib): `pack`, `stages`, `warning` para pacote diagnóstico e URL opcional de issue no GitHub.
-- `mac/fzmac-issue.command`, `mac/fzmac-primeiro-boot.command` e `mac/fzmac-sequoia.command`: scripts para executar no macOS (relato, configuração inicial de fuso/nome/SSH e instalação de uma versão exata do Sequoia numa partição).
-- Wi-Fi e Bluetooth Realtek (`realtek_wireless`, `copy_realtek`, `realtek_config` no `fzmac_hw.py`): só no `build`, por ID detectado e versão do macOS (Wi-Fi do 14 em diante, Bluetooth do 12). O `Kernel/Block` do `IOSkywalkFamily` nunca entra sem o AirPort_RTW88 e a pilha antiga: sem eles o macOS fica sem rede. O `RealtekBluetoothFirmware` vem de uma cópia fixada por SHA-256 (o repositório original saiu do GitHub).
-- Opção 6 (`mode_free`): só acrescenta partições no espaço livre de um disco GPT em uso; nunca altera as existentes. Teste com imagem: `FZ_ALLOW_VIRTUAL=1`, disco loop com GPT e `FZ_RECOVERY_DIR` apontando para um recovery de teste.
+- `fzmacinstall.sh` (bash, runs as root): menu (install, switch the OpenCore menu, build the issue bundle), disk checks, partitioning, writing with read-back and VM.
+- `fzmac_hw.py` (Python 3.7+, standard library only): `--identity-from`, `collect`, `plan`, `build`, `validate`, `menu`, `ai-review`.
+- `fzmac_bootdiag.py` (Python 3.7+, stdlib): `logs` and `ajustar` (`slide`, `ProvideMaxSlide`, `ForceExitBootServices`).
+- `fzmac_video_exp.py` (Python 3.7+, stdlib): `make`, `arm`, `remove` for a GPU experiment in an isolated `EFI/OCX` instance.
+- `fzmac_issue.py` (Python 3.7+, stdlib): `pack`, `stages`, `warning` for the diagnostic bundle and the optional GitHub issue URL.
+- `mac/fzmac-issue.command`, `mac/fzmac-primeiro-boot.command` and `mac/fzmac-sequoia.command`: scripts to run on the installed macOS (report, first-boot setup of time zone/name/SSH, exact Sequoia version onto a partition).
 
-## Regras de trabalho
+## Working rules
 
-- Ler o código antes de alterar. Mudar só o necessário e conferir com testes.
-- Não usar nomes ou caminhos presos a uma máquina só.
-- Explicar decisões no código com comentários curtos (fonte: guia da Dortania, documentação do OpenCore ou kext específico).
-- Nunca inventar valores (IDs, quirks, layouts). Citar a fonte ou marcar como não verificado.
-- Não usar nem embutir NootedRed ou NootRX: a licença deles proíbe uso com IA.
-- Ações destrutivas em disco exigem confirmação digitada pelo usuário.
+- Read the code before changing it. Change only what is needed and check with tests.
+- Do not use names or paths tied to a single machine.
+- Explain decisions in the code with short comments (source: Dortania guide, OpenCore documentation or the specific kext).
+- Never invent values (IDs, quirks, layouts). Cite the source or mark the value as unverified.
+- Do not use or embed NootedRed or NootRX: their license forbids use with AI.
+- Destructive disk actions require a confirmation typed by the user.
 
-## Testes
+## Tests
 
 ```bash
 bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command
@@ -32,7 +31,7 @@ python3 -m py_compile fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_iss
 for p in tests/perfis/*.json; do python3 fzmac_hw.py plan --profile "$p"; done
 ```
 
-Gerar e validar uma EFI de teste (reutiliza ou baixa OpenCore e kexts no cache):
+Build and validate a test EFI (reuses or downloads OpenCore and the kexts into the cache):
 
 ```bash
 python3 fzmac_hw.py build \
@@ -43,15 +42,21 @@ python3 fzmac_hw.py build \
 python3 fzmac_hw.py validate --efi /tmp/efi-teste --sample /tmp/fzmac-cache/oc-*/Docs/Sample.plist
 ```
 
-Evidências de hardware real ficam em `tests/evidencias/pop-real/`. A base de conhecimento do agente especialista fica em `tests/agente/kb/`.
+Real-hardware evidence lives in `tests/evidencias/pop-real/`. The knowledge base of the specialist agent lives in `tests/agente/kb/`.
 
-## Fluxo de Git
+## Standing rules (Roger Luft, 2026-12-17)
 
-- Mensagens de commit convencionais (`feat:`, `fix:`, `docs:`, `chore:`).
-- Toda mudança relevante atualiza `AGENTS.md`, `CHANGELOG.md`, `README.md` (English) e `README.pt-BR.md`; mudou um README, mude o outro.
-- Versão estável recebe tag anotada `vN.NN`, com o CHANGELOG atualizado e testes executados. `VERSION=` no `fzmacinstall.sh` tem de ser igual à tag (sem o `v`); o push da tag dispara o `.github/workflows/release.yml`, que testa, empacota com `tools/package.sh` e publica a release com as notas do CHANGELOG (a release falha sem entrada da versão).
-- CI em `.github/workflows/ci.yml`; `dist/` é gerado e não se versiona.
-- Ponto de recuperação (branch `backup/AAAA-MM-DD-contexto`, tag ou bundle) antes de qualquer operação destrutiva.
-- Em pull requests, pedir revisão de Jules, GitHub Copilot e Gemini Code Assist.
-- Nunca versionar `lab/`, pastas de histórico local (`archived/`, `historico/`) nem segredos.
-- Release também por disparo manual do workflow `Release` (Actions → Release → Run workflow, campo `tag` = `vN.NN`): o GitHub cria a tag no commit da `main` e publica.
+- Inconsistent information (a file, a note, the changelog, the state file) is corrected the moment it is found, and the correction is recorded.
+- Every release follows the same standard: documentation, changelog and a new version number; English as the main language; a coherent license notice naming Roger Luft wherever possible.
+- Each folder that is not self-explanatory carries a `README.md` saying what it holds and how to use it.
+- New files start with the notice `SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf>`.
+
+## Git flow
+
+- Conventional commit messages (`feat:`, `fix:`, `docs:`, `chore:`).
+- Every relevant change updates `AGENTS.md`, `CHANGELOG.md`, `README.md` (English, the main one) and `README.pt-BR.md`; when one README changes, change the other.
+- A stable version gets an annotated `vN.NN` tag, with the changelog updated and the tests run. `VERSION=` in `fzmacinstall.sh` must equal the tag (without the `v`); pushing the tag triggers `.github/workflows/release.yml`, which tests, packages with `tools/package.sh` and publishes the release with the notes taken from the changelog (the release fails without an entry for the version).
+- The release can also be started by hand from the `Release` workflow (Actions → Release → Run workflow, field `tag` = `vN.NN`): GitHub creates the tag on the `main` commit and publishes.
+- CI in `.github/workflows/ci.yml`; `dist/` is generated and is not versioned.
+- A recovery point (branch `backup/YYYY-MM-DD-context`, tag or bundle) before any destructive operation.
+- Never version `lab/`, local history folders (`archived/`, `historico/`) or secrets.

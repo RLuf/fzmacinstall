@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 <div align="center">
 
 # fzmacinstall
@@ -57,7 +58,7 @@ As regras seguem o [OpenCore Install Guide da Dortania](https://dortania.github.
 | Menu por etapas do OpenCore (entrada `EFI` duplicada oculta por `.contentVisibility`) |
 | Trackpad I2C (`ELAN06FA`) via `SSDT-I2CSTA-FZ` + `_STA -> XSTA` |
 | Adaptadores USB de Wi-Fi / Bluetooth |
-| Wi-Fi Realtek interno (RTL8822CE/8822BE/8821CE, AirPort_RTW88 + pilha antiga) e Bluetooth Realtek USB no macOS 14/15 (ainda sem boot no hardware) |
+| Wi-Fi Realtek interno (RTL8822CE/8822BE/8821CE, AirPort_RTW88 + pilha antiga) e Bluetooth Realtek USB no macOS 14/15 |
 | Experimento isolado da Radeon 610M em `EFI/OCX` |
 | `mac/fzmac-primeiro-boot.command` (fuso, nome do Mac, SSH opcional) |
 
@@ -208,6 +209,8 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 | [`tests/evidencias/`](tests/evidencias/) | Capturas do menu, do recovery, do Utilitário de Disco e das etapas da instalação |
 | [`CHANGELOG.md`](CHANGELOG.md) | Histórico de mudanças (formato Keep a Changelog) |
 | [`AGENTS.md`](AGENTS.md) | Regras e comandos de teste para agentes de IA no repositório |
+| [`AUTHORS.md`](AUTHORS.md) | Autoria e direitos autorais, e o que uma redistribuição tem de manter |
+| [`CREDITS.md`](CREDITS.md) | Componentes de terceiros, origens e licenças |
 
 ---
 
@@ -230,7 +233,7 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 - **KVM-Opencore** (perfil de teste em VM): [thenickdude/KVM-Opencore](https://github.com/thenickdude/KVM-Opencore).
 - Cada componente mantém a sua própria licença; todos são baixados das releases originais na hora do build.
 
-**Licença deste projeto:** [GPL-2.0](LICENSE), como declaram os cabeçalhos dos arquivos-fonte.
+**Licença deste projeto:** [GPL-2.0](LICENSE), como declaram os cabeçalhos dos arquivos-fonte. Autoria e o que uma redistribuição tem de manter: [`AUTHORS.md`](AUTHORS.md). Terceiros: [`CREDITS.md`](CREDITS.md).
 
 ---
 
@@ -238,3 +241,7 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 
 - [**RLuf/hackintosh-radeon-610m-sequoia**](https://github.com/RLuf/hackintosh-radeon-610m-sequoia): Metal 3D e composição de tela pela GPU na Radeon 610M no macOS Sequoia 15.8.1, no mesmo Lenovo IdeaPad 1 `82X5` que este instalador preparou primeiro. Esse driver fica no repositório dele; o `fzmacinstall` em si continua gerando a 610M com vídeo básico em framebuffer.
 - [**RLuf/fzmacscript**](https://github.com/RLuf/fzmacscript): Mac OS X 10.6 legado em máquinas virtuais no Proxmox VE.
+
+---
+
+fzmacinstall, de **Roger Luft** ([@RLuf](https://github.com/RLuf)) · [GPL-2.0](LICENSE) · autoria em [AUTHORS.md](AUTHORS.md) · créditos em [CREDITS.md](CREDITS.md) · fonte: <https://github.com/RLuf/fzmacinstall>

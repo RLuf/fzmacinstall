@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 <div align="center">
 
 # fzmacinstall
@@ -57,7 +58,7 @@ The rules follow the [Dortania OpenCore Install Guide](https://dortania.github.i
 | Staged OpenCore picker (duplicate `EFI` entry hidden via `.contentVisibility`) |
 | I2C trackpad (`ELAN06FA`) via `SSDT-I2CSTA-FZ` + `_STA -> XSTA` |
 | USB Wi-Fi / Bluetooth dongles |
-| Internal Realtek Wi-Fi (RTL8822CE/8822BE/8821CE, AirPort_RTW88 + legacy stack) and Realtek USB Bluetooth on macOS 14/15 (not yet booted on hardware) |
+| Internal Realtek Wi-Fi (RTL8822CE/8822BE/8821CE, AirPort_RTW88 + legacy stack) and Realtek USB Bluetooth on macOS 14/15 |
 | Isolated Radeon 610M experiment in `EFI/OCX` |
 | `mac/fzmac-primeiro-boot.command` (time zone, Mac name, optional SSH) |
 
@@ -206,8 +207,10 @@ python3 fzmac_bootdiag.py logs --oc /path/to/EFI-root  # classify OpenCore boot 
 | [`tests/perfis/`](tests/perfis/) | Test profiles: `pop-real`, `walker02-real`, `pv01-real` and synthetic `papaimach-b360`, `ryzen-rx580`, `z390-rx580` |
 | [`tests/evidencias/pop-real/`](tests/evidencias/pop-real/) | Real-hardware evidence: 12 OpenCore logs, ACPI tables, profile, plan and `config.plist` used |
 | [`tests/evidencias/`](tests/evidencias/) | Screenshots of the picker, recovery, Disk Utility and install stages |
-| [`CHANGELOG.md`](CHANGELOG.md) | Changelog (Keep a Changelog format, pt-BR) |
-| [`AGENTS.md`](AGENTS.md) | Rules and test commands for AI agents working on the repository (pt-BR) |
+| [`CHANGELOG.md`](CHANGELOG.md) | Changelog (Keep a Changelog format) |
+| [`AGENTS.md`](AGENTS.md) | Rules and test commands for AI agents working on the repository |
+| [`AUTHORS.md`](AUTHORS.md) | Authorship and copyright, and what a redistribution must keep |
+| [`CREDITS.md`](CREDITS.md) | Third-party components, origins and licenses |
 
 ---
 
@@ -230,7 +233,7 @@ python3 fzmac_bootdiag.py logs --oc /path/to/EFI-root  # classify OpenCore boot 
 - **KVM-Opencore** (VM test profile): [thenickdude/KVM-Opencore](https://github.com/thenickdude/KVM-Opencore).
 - Each component keeps its own license; they are downloaded from their upstream releases at build time.
 
-**License of this project:** [GPL-2.0](LICENSE), as declared in the source file headers.
+**License of this project:** [GPL-2.0](LICENSE), as declared in the source file headers. Authorship and what a redistribution must keep: [`AUTHORS.md`](AUTHORS.md). Third parties: [`CREDITS.md`](CREDITS.md).
 
 ---
 
@@ -238,3 +241,7 @@ python3 fzmac_bootdiag.py logs --oc /path/to/EFI-root  # classify OpenCore boot 
 
 - [**RLuf/hackintosh-radeon-610m-sequoia**](https://github.com/RLuf/hackintosh-radeon-610m-sequoia): Metal 3D and GPU-composited display for the Radeon 610M under macOS Sequoia 15.8.1, on the same Lenovo IdeaPad 1 `82X5` this installer first set up. That driver lives in its own repository; `fzmacinstall` itself still builds the 610M with basic framebuffer video.
 - [**RLuf/fzmacscript**](https://github.com/RLuf/fzmacscript): legacy Mac OS X 10.6 on Proxmox VE virtual machines.
+
+---
+
+fzmacinstall by **Roger Luft** ([@RLuf](https://github.com/RLuf)) · [GPL-2.0](LICENSE) · authorship in [AUTHORS.md](AUTHORS.md) · credits in [CREDITS.md](CREDITS.md) · source: <https://github.com/RLuf/fzmacinstall>

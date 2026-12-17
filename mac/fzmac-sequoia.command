@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
 # fzmac-sequoia.command: instala uma versão EXATA do macOS (padrão: Sequoia 15.8.3) numa partição já criada,
 # a partir de um macOS que já roda (por exemplo o Sequoia 15.8.1 do disco externo).
 # Uso (no Terminal do macOS):
@@ -11,7 +12,7 @@
 #   3. formata a partição de destino em APFS com o nome "Apple" (só ela; digita-se o identificador para confirmar);
 #   4. abre o instalador. A escolha do disco "Apple" e a licença da Apple ficam com você, na janela do instalador.
 # Roda com o bash 3.2 do macOS. Não mexe na EFI.
-# Autor: Roger Luft (com o Fabio)  |  Licença: GPLv2
+# Author: Roger Luft (with Fabio)  |  License: GPL-2.0-only
 
 VER=${1:-15.8.3}
 DEST=${2:-}

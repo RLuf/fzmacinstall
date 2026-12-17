@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
 """Espera a VM de teste mostrar o menu de texto do OpenCore (ou mudar de estado).
 
 Uso: VM_LOCAL=1 VM_DIR=... watch_picker.py ARQUIVO.png MAX_SEGUNDOS

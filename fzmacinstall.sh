@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
 # fzmacinstall.sh: instalador interativo de macOS (recovery da Apple + OpenCore).
 #
 # Faz:
@@ -12,11 +13,11 @@
 # Variáveis: FZ_WORKDIR, FZ_RECOVERY_DIR, FZ_OPENCORE_IMG, FZ_ALLOW_VIRTUAL=1
 # (FZ_ALLOW_VIRTUAL permite usar volume LVM ou loop como destino, para testes).
 #
-# Autor: Roger Luft (com o Fabio)  |  Licença: GPLv2
+# Author: Roger Luft (with Fabio)  |  License: GPL-2.0-only
 
 set -euo pipefail
 
-VERSION=1.12
+VERSION=1.13
 OSK='ourhardworkbythesewordsguardedpleasedontsteal(c)AppleComputerInc'
 CATALINA_BOARD='Mac-00BE6ED71E35EB86'
 # Board-ID do recovery do Sequoia (15): guia de instalação da Dortania, macrecovery.py

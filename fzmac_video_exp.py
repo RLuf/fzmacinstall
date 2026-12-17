@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
 """fzmac_video_exp.py: experimento de vídeo numa segunda instância do OpenCore, com volta automática.
 
 Para que serve: testar uma configuração de vídeo arriscada (por exemplo, apresentar uma GPU sem driver como se
@@ -21,7 +22,7 @@ Subcomandos:
 
 DIR é a pasta que contém EFI/OC (a partição EFI montada, ou a pasta gerada pelo fzmac_hw.py build).
 Só biblioteca padrão; Python 3.7+. Não grava em disco nenhum além dos arquivos dentro de DIR.
-Autor: Roger Luft (com o Fabio)  |  Licença: GPLv2
+Author: Roger Luft (with Fabio)  |  License: GPL-2.0-only
 """
 import argparse
 import os

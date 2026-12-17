@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
 """Controla remotamente a VM de teste do fzmacinstall (tela, teclado e mouse).
 
 Uso: SSHPASS=... vmctl.py [--dir DIR] COMANDO...
