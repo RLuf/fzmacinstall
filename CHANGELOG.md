@@ -18,7 +18,7 @@ Option 6 for the internal disk: macOS on a disk that already has a system and an
 - `FZ_EFIVARS_DIR`: folder that tells the installer the machine booted in UEFI (default `/sys/firmware/efi`), for tests.
 
 ### Changed
-- `AGENTS.md`: a backup branch of the current state and a version branch before any change; `main` of the public repository changes only through pull requests.
+- `AGENTS.md`: one branch per release version (`release/vN.NN`), kept as history, versioning and backup; `main` changes only through pull requests.
 - The firmware boot option created by option 6 is identified by the number that did not exist before, so an option with the same name from another disk is never taken for the new one.
 
 ## [1.13] - 2026-12-17
