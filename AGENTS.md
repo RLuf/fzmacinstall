@@ -7,7 +7,7 @@ Instructions for AI agents working on this repository.
 
 `fzmacinstall` builds a bootable external disk with macOS (Apple's recovery + OpenCore) and generates the OpenCore EFI for the target hardware. It serves any user and any hardware, not one specific machine.
 
-- `fzmacinstall.sh` (bash, runs as root): menu (install, switch the OpenCore menu, build the issue bundle), disk checks, partitioning, writing with read-back and VM. Option 6 (`mode_free`) adds partitions to the free space of a disk in use and can write OpenCore into the EFI partition that disk already has (`esp_open`, `esp_plan`, `esp_write`, `register_oc_option`): only `EFI/OC` is written there.
+- `fzmacinstall.sh` (bash, runs as root): menu (install, switch the OpenCore menu, build the issue bundle), disk checks, partitioning, writing with read-back and VM. Option 6 (`mode_free`) lists the destinations of a disk in use (free blocks and partitions not in use, even unformatted), lets the user pick where `MACOS` and `CATREC` go, and can write OpenCore into the EFI partition that disk already has (`esp_open`, `esp_plan`, `esp_write`, `register_oc_option`): only `EFI/OC` is written there, after the whole EFI partition is copied to the work folder and the copy is checked. The GPT layer (`gpt_tool`, `pt_rows`, `pt_free`, `pt_new`, `pt_del`, `pt_set`, `pt_verify`, `pt_backup`) reads the table with `sfdisk --json` and writes it with `sgdisk` when `sgdisk_works` passes, otherwise with `sfdisk`; `pt_backup` stops the installer when the copy of the table does not restore the same partitions.
 - `fzmac_hw.py` (Python 3.7+, standard library only): `--identity-from`, `collect`, `plan`, `build`, `validate`, `menu`, `ai-review`.
 - `fzmac_bootdiag.py` (Python 3.7+, stdlib): `logs` and `ajustar` (`slide`, `ProvideMaxSlide`, `ForceExitBootServices`).
 - `fzmac_video_exp.py` (Python 3.7+, stdlib): `make`, `arm`, `remove` for a GPU experiment in an isolated `EFI/OCX` instance.
@@ -21,7 +21,7 @@ Instructions for AI agents working on this repository.
 - Explain decisions in the code with short comments (source: Dortania guide, OpenCore documentation or the specific kext).
 - Never invent values (IDs, quirks, layouts). Cite the source or mark the value as unverified.
 - Do not use or embed NootedRed or NootRX: their license forbids use with AI.
-- Destructive disk actions require a confirmation typed by the user.
+- Destructive disk actions require a confirmation typed by the user. A partition with a file system is used only after its path is typed.
 
 ## Tests
 
@@ -30,6 +30,7 @@ bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command 
 python3 -m py_compile fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_issue.py
 for p in tests/perfis/*.json; do python3 fzmac_hw.py plan --profile "$p"; done
 sudo tests/opcao6.sh        # option 6 on a 3 GiB disk image, with a test firmware; touches no real disk
+sudo FZ_GPT_TOOL=sfdisk tests/opcao6.sh   # the same cases with the table written by sfdisk
 ```
 
 Any change to `mode_free` or to the functions it calls must keep `tests/opcao6.sh` passing and add a check for the new behavior. In a container without a FAT driver, `FZ_TEST_NO_FAT=1` swaps FAT for ext4 inside the test only.
