@@ -7,8 +7,9 @@
 #   2. arquivo de imagem .img (mesmo layout do disco, para gravar ou testar depois)
 #   3. grava uma imagem .img pronta em um disco, com verificação
 #   4. testa o boot de um disco ou imagem numa VM (USB ou SATA)
-#   6. espaço livre de um disco que já tem outro sistema: cria só partições novas (MACOS, com ou sem CATREC), não
-#      apaga nada, e pode gravar o OpenCore na partição EFI que o disco já tem, em pasta própria
+#   6. disco que já tem outro sistema: o usuário escolhe, numa lista, o trecho livre ou a partição já criada (até
+#      sem formato) para a MACOS e a CATREC; nada além disso muda, e o OpenCore pode ir para a partição EFI que o
+#      disco já tem, em pasta própria
 #
 # Roda como root, no host Linux. Tudo tem valor padrão (Enter).
 # Variáveis: FZ_WORKDIR, FZ_RECOVERY_DIR, FZ_OPENCORE_IMG, FZ_ALLOW_VIRTUAL=1, FZ_EFIVARS_DIR
@@ -19,7 +20,7 @@
 
 set -euo pipefail
 
-VERSION=1.14
+VERSION=1.15
 OSK='ourhardworkbythesewordsguardedpleasedontsteal(c)AppleComputerInc'
 CATALINA_BOARD='Mac-00BE6ED71E35EB86'
 # Board-ID do recovery do Sequoia (15): guia de instalação da Dortania, macrecovery.py
@@ -29,6 +30,10 @@ OPENCORE_API='https://api.github.com/repos/thenickdude/KVM-Opencore/releases/lat
 WORKDIR="${FZ_WORKDIR:-/var/tmp/fzmacinstall}"
 ALLOW_VIRTUAL="${FZ_ALLOW_VIRTUAL:-0}"
 MIN_MAC_GIB=40
+# A CATREC nasce com o dobro do que o recovery ocupa (dá para gravar outro recovery por cima sem faltar espaço) mais
+# 1 GiB reservado para o SystemRescue, que entra numa versão futura do instalador; nunca menos de 1 GiB.
+SYSRESCUE_MIB=1024
+rec_default() { local d=$(( 2 * $1 + SYSRESCUE_MIB )); (( d < 1024 )) && d=1024; echo "$d"; }
 
 c_ok=$'\e[1;32m'; c_warn=$'\e[1;33m'; c_err=$'\e[1;31m'; c_q=$'\e[1;36m'; c_0=$'\e[0m'
 info() { echo "${c_ok}==>${c_0} $*"; }
@@ -590,7 +595,7 @@ plan_layout() {   # plan_layout BYTES_DO_DESTINO
     echo "Tamanho do destino: $(( total_mib / 1024 )) GiB"
     echo "Particionamento (GPT):"
     number EFI_MIB "Partição EFI, OpenCore (MiB)" 300 "$efi_min"
-    local d=1024; (( rec_min > d )) && d=$rec_min
+    local d; d=$(rec_default "$rec_min")
     number REC_MIB "Partição CATREC, recovery (MiB)" "$d" "$rec_min"
     free_mib=$(( total_mib - EFI_MIB - REC_MIB - 4 ))
     (( free_mib > 0 )) || die "destino pequeno demais para EFI + recovery."
@@ -645,15 +650,31 @@ write_bootable() {   # write_bootable DESTINO
     local t=$1 a b sp
     info "Particionando $t ..."
     wipefs -a -q "$t" 2>/dev/null || true
-    sgdisk --zap-all "$t" >/dev/null 2>&1 || true
-    sgdisk -o "$t" >/dev/null
-    sgdisk -n1:0:+"${EFI_MIB}"M -t1:ef00 -c1:EFI "$t" >/dev/null
-    sgdisk -n2:0:+"${REC_MIB}"M -t2:0700 -c2:CATREC "$t" >/dev/null
-    case $MAC_GIB in
-        0) ;;
-        resto) sgdisk -n3:0:0 -t3:af00 -c3:MACOS "$t" >/dev/null ;;
-        *)     sgdisk -n3:0:+"${MAC_GIB}"G -t3:af00 -c3:MACOS "$t" >/dev/null ;;
-    esac
+    gpt_tool
+    if [[ $GPT_TOOL == sgdisk ]]; then
+        sgdisk --zap-all "$t" >/dev/null 2>&1 || true
+        sgdisk -o "$t" >/dev/null
+        sgdisk -n1:0:+"${EFI_MIB}"M -t1:ef00 -c1:EFI "$t" >/dev/null
+        sgdisk -n2:0:+"${REC_MIB}"M -t2:0700 -c2:CATREC "$t" >/dev/null
+        case $MAC_GIB in
+            0) ;;
+            resto) sgdisk -n3:0:0 -t3:af00 -c3:MACOS "$t" >/dev/null ;;
+            *)     sgdisk -n3:0:+"${MAC_GIB}"G -t3:af00 -c3:MACOS "$t" >/dev/null ;;
+        esac
+    else
+        # mesmo layout pelo sfdisk: sem "size" a última partição vai até o fim do disco
+        {
+            echo 'label: gpt'
+            echo "size=${EFI_MIB}MiB, type=$T_ESP, name=\"EFI\""
+            echo "size=${REC_MIB}MiB, type=$T_BASIC, name=\"CATREC\""
+            case $MAC_GIB in
+                0) ;;
+                resto) echo "type=$T_HFS, name=\"MACOS\"" ;;
+                *)     echo "size=${MAC_GIB}GiB, type=$T_HFS, name=\"MACOS\"" ;;
+            esac
+        } | "${SF[@]}" --wipe always --wipe-partitions always "$t" >/dev/null
+    fi
+    pt_rows "$t" >/dev/null || die "a tabela GPT nova de $t não pôde ser lida de volta."
 
     attach "$t"
     wait_part "${LOOP}p1"; wait_part "${LOOP}p2"
@@ -695,10 +716,9 @@ write_bootable() {   # write_bootable DESTINO
         || die "verificação: chunklist gravado difere do original."
     unmount_all
     [[ -b $t ]] && { blockdev --rereadpt "$t" 2>/dev/null || true; udevadm settle; }
-    a=$(sgdisk -v "$t" 2>&1 || true)
-    [[ $a == *'No problems found'* ]] || die "verificação: a tabela GPT tem problemas."
+    pt_verify "$t" || die "verificação: a tabela GPT tem problemas."
     echo "  GPT: sem problemas"
-    sgdisk -p "$t" | sed -n '/^Number/,$p'
+    pt_print "$t"
     info "Gravação verificada."
 }
 
@@ -840,7 +860,7 @@ EOF
 # ------------------------------------------------------------------ 1. disco físico
 mode_disk() {
     local t id
-    need sgdisk mkfs.vfat losetup wipefs blockdev udevadm python3 sha256sum
+    need sfdisk mkfs.vfat losetup wipefs blockdev udevadm python3 sha256sum
     pick_disk t
     id=$(disk_identity "$t")
     [[ $(lsblk -dno RM "$t") == 1 || $(lsblk -dno TRAN "$t") == usb ]] \
@@ -860,11 +880,15 @@ mode_disk() {
     boot_notes
 }
 
-# ------------------------------------------------------------------ 6. espaço livre de um disco em uso
-# Para instalar o macOS ao lado de outro sistema (ex.: o Linux do NVMe interno). Cria só partições NOVAS no maior
-# trecho livre de um disco GPT: MACOS (sem formato, o macOS formata em APFS) e, se pedido, CATREC (FAT32, recovery
-# da Apple e ferramentas do macOS). Não apaga, não move e não altera nenhuma partição que já existe.
-# Antes de gravar guarda a tabela GPT (sgdisk --backup) e, no fim, confere que as partições antigas não mudaram.
+# ------------------------------------------------------------------ 6. disco que já tem outro sistema
+# Para instalar o macOS ao lado de outro sistema (ex.: o Linux do NVMe interno), num disco GPT. O instalador lista os
+# destinos possíveis do disco escolhido: cada trecho livre de 1 GiB ou mais e cada partição que não está em uso,
+# inclusive a criada antes no cfdisk/gparted e deixada sem formato. O usuário escolhe pelo número onde fica a MACOS
+# (sem formato, o macOS formata em APFS) e onde fica a CATREC (FAT32, recovery da Apple e ferramentas do macOS):
+# junto, no início do mesmo destino, ou noutro item da lista. Só o que foi escolhido muda; partição com sistema de
+# arquivos só é usada depois de o usuário digitar o caminho dela.
+# Antes de gravar guarda a tabela GPT e confere a cópia (pt_backup); no fim confere que as outras partições não
+# mudaram e que o kernel vê as partições novas com o tamanho certo.
 #
 # OpenCore: quando o disco já tem partição EFI, o instalador pode gravar o OpenCore nela, na pasta EFI/OC, e criar
 # uma opção de boot do firmware para \EFI\OC\OpenCore.efi no fim da ordem de boot. Do que já existe na partição só
@@ -876,8 +900,150 @@ mode_disk() {
 part_dev() {   # part_dev DISCO N: nome da partição N (nvme0n1 -> nvme0n1p5, sda -> sda5, loop0 -> loop0p5)
     if [[ $1 =~ [0-9]$ ]]; then echo "${1}p$2"; else echo "$1$2"; fi
 }
-part_rows() { sgdisk -p "$1" | sed -n '/^Number/,$p' | tail -n +2; }
-esp_number() { part_rows "$1" | awk '$6 == "EF00" { print $1; exit }'; }   # primeira partição EFI do disco (vazio: não tem)
+
+# ------------------------------------------------------------------ tabela GPT: sgdisk ou sfdisk
+# A tabela é LIDA sempre pelo sfdisk (util-linux, --json) e ESCRITA pelo sgdisk quando ele funciona de verdade aqui,
+# senão pelo sfdisk. "Funcionar" é medido num disco de teste de 8 MiB: o sgdisk cria uma partição, grava a cópia da
+# tabela e o sfdisk confere o resultado. Isso pega o sgdisk 1.0.9 do Deepin 25 (falha de leitura dos argumentos com
+# a libpopt 1.19) e um sgdisk que roda isolado noutra raiz (chroot), que não enxerga os arquivos daqui e sai com 0.
+# FZ_GPT_TOOL=sgdisk|sfdisk força uma das duas (testes).
+GPT_TOOL=''
+T_ESP=C12A7328-F81F-11D2-BA4B-00A0C93EC93B      # partição EFI (UEFI 2.x, tabela 5.3.3)
+T_BASIC=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7    # dados básicos (FAT32 da CATREC; código 0700 do sgdisk)
+T_HFS=48465300-0000-11AA-AA11-00306543ECAC      # Apple HFS+ (código AF00): o instalador do macOS converte em APFS
+# tipos sem sistema de arquivos que não podem virar destino: Microsoft reservada (MSR), BIOS boot, recovery do
+# Windows, Linux swap, LVM, RAID e LUKS (tabela de tipos do util-linux, libfdisk/src/gpt.c)
+T_RESERVED='E3C9E316-0B5C-4DB8-817D-F92DF00215AE 21686148-6449-6E6F-744E-656564454649 DE94BBA4-06D1-4D40-A16A-BFD50179D6AC 0657FD6D-A4AB-43C4-84E5-0933C84B4F4F E6D6D379-F507-44C2-A23C-238F2A3DF928 A19D880F-05FC-4D3B-A006-743F0F84911E CA7D7CCB-63ED-4C53-861C-1742536059CC'
+
+sgdisk_works() {
+    local p rc=1
+    command -v sgdisk >/dev/null || return 1
+    p=$(mktemp -d "${TMPDIR:-/tmp}/fzgpt.XXXXXX")
+    truncate -s 8M "$p/t.img"
+    if sgdisk -o "$p/t.img" >/dev/null 2>&1 \
+        && sgdisk -n1:2048:+2M -t1:"$T_HFS" -c1:FZPROBE "$p/t.img" >/dev/null 2>&1 \
+        && sgdisk --backup="$p/b.bin" "$p/t.img" >/dev/null 2>&1 && [[ -s $p/b.bin ]] \
+        && sfdisk --json "$p/t.img" 2>/dev/null | grep -q '"name": *"FZPROBE"'; then rc=0; fi
+    rm -rf "$p"
+    return $rc
+}
+gpt_tool() {
+    [[ -n $GPT_TOOL ]] && return 0
+    command -v sfdisk >/dev/null || die "comando 'sfdisk' não encontrado (pacote util-linux ou fdisk da distribuição)."
+    case ${FZ_GPT_TOOL:-auto} in
+        sgdisk) need sgdisk; GPT_TOOL=sgdisk ;;
+        sfdisk) GPT_TOOL=sfdisk ;;
+        *) if sgdisk_works; then GPT_TOOL=sgdisk
+           else
+               GPT_TOOL=sfdisk
+               command -v sgdisk >/dev/null && warn "o sgdisk deste sistema não grava corretamente num disco de teste; a tabela GPT será escrita pelo sfdisk."
+           fi ;;
+    esac
+    echo "  Tabela GPT: escrita pelo $GPT_TOOL ($("$GPT_TOOL" --version 2>&1 | head -1))"
+}
+
+read -r -d '' PY_GPT <<'PY' || true
+import json, re, sys
+mode = sys.argv[1]
+try:
+    d = json.load(sys.stdin)["partitiontable"]
+except Exception:
+    sys.exit(3)
+if d.get("label") != "gpt":
+    sys.exit(3)
+parts = []
+for p in d.get("partitions", []):
+    n = int(re.search(r"(\d+)$", p["node"]).group(1))
+    s = int(p["start"]); z = int(p["size"])
+    parts.append((n, s, s + z - 1, p.get("type", "").upper(), p.get("uuid", "").upper(), p.get("name", "")))
+parts.sort()
+if mode == "rows":
+    for r in parts:
+        print("\t".join(map(str, r)))
+elif mode == "free":   # trechos livres alinhados, do maior para o menor: INÍCIO FIM
+    align, minsec = int(sys.argv[2]), int(sys.argv[3])
+    first, last = int(d["firstlba"]), int(d["lastlba"])
+    cur, gaps = first, []
+    for s, e in sorted((r[1], r[2]) for r in parts) + [(last + 1, last + 1)]:
+        a = -(-cur // align) * align
+        if s - a >= minsec:
+            gaps.append((a, s - 1))
+        cur = max(cur, e + 1)
+    for a, b in sorted(gaps, key=lambda g: g[0] - g[1]):
+        print(a, b)
+PY
+pt_json() { sfdisk --json "$1" 2>/dev/null; }
+pt_rows() { pt_json "$1" | python3 -c "$PY_GPT" rows; }   # N INÍCIO FIM TIPO UUID NOME (separados por TAB)
+pt_free() {   # pt_free DISCO: trechos livres de 1 GiB ou mais, alinhados em 1 MiB
+    local ss; ss=$(blockdev --getss "$1" 2>/dev/null || echo 512)
+    pt_json "$1" | python3 -c "$PY_GPT" free $(( 1048576 / ss )) $(( 1073741824 / ss ))
+}
+pt_table_len() { sfdisk --dump "$1" 2>/dev/null | sed -n 's/^table-length: *//p'; }
+esp_numbers() { pt_rows "$1" | awk -F'\t' -v t="$T_ESP" '$4 == t { print $1 }'; }
+esp_number() { esp_numbers "$1" | head -1; }   # primeira partição EFI do disco (vazio: não tem)
+
+# Escrita. O sfdisk não relê a tabela nem avisa o kernel (--no-reread --no-tell-kernel): o disco pode ter o sistema
+# em uso. Quem chama avisa o kernel com partx depois (pt_kernel).
+SF=(sfdisk -q --no-reread --no-tell-kernel)
+pt_new() {   # pt_new DISCO N INÍCIO FIM TIPO NOME
+    if [[ $GPT_TOOL == sgdisk ]]; then
+        sgdisk -n"$2":"$3":"$4" -t"$2":"$5" -c"$2":"$6" "$1" >/dev/null
+    else
+        printf 'start=%s, size=%s, type=%s, name="%s"\n' "$3" $(( $4 - $3 + 1 )) "$5" "$6" \
+            | "${SF[@]}" --wipe never --wipe-partitions never -N "$2" "$1" >/dev/null 2>&1
+    fi
+}
+pt_del() {   # pt_del DISCO N
+    if [[ $GPT_TOOL == sgdisk ]]; then sgdisk -d"$2" "$1" >/dev/null
+    else "${SF[@]}" --delete "$1" "$2" >/dev/null; fi
+}
+pt_set() {   # pt_set DISCO N TIPO NOME: troca tipo e nome, mantém início, fim e UUID
+    if [[ $GPT_TOOL == sgdisk ]]; then sgdisk -t"$2":"$3" -c"$2":"$4" "$1" >/dev/null
+    else "${SF[@]}" --part-type "$1" "$2" "$3" >/dev/null && "${SF[@]}" --part-label "$1" "$2" "$4" >/dev/null; fi
+}
+pt_verify() {   # pt_verify DISCO: 0 quando a tabela não tem problema
+    local a
+    if [[ $GPT_TOOL == sgdisk ]]; then a=$(sgdisk -v "$1" 2>&1 || true); [[ $a == *'No problems found'* ]]
+    else sfdisk --verify "$1" >/dev/null 2>&1; fi
+}
+pt_print() { sfdisk -l "$1" 2>/dev/null | sed -n '/^Device\|^Dispositivo/,$p'; }
+pt_kernel() {   # pt_kernel DISCO N...: o kernel esquece as partições N e relê o disco
+    local n
+    for n in "${@:2}"; do partx -d --nr "$n" "$1" 2>/dev/null || true; done
+    partx -a "$1" 2>/dev/null || true
+    partx -u "$1" 2>/dev/null || true
+    udevadm settle
+}
+
+# Cópia da tabela GPT antes de alterar o disco. A cópia é conferida: o arquivo existe aqui, não está vazio e,
+# restaurado num disco de teste do mesmo tamanho, dá as mesmas partições. Sem isso o instalador para.
+GPT_BAK=''; GPT_RESTORE=''
+pt_backup() {   # pt_backup DISCO
+    local t=$1 ss img rc=0
+    mkdir -p "$WORKDIR"
+    GPT_BAK=$WORKDIR/gpt-$(basename "$t")-$(date +%Y%m%d-%H%M%S)
+    if [[ $GPT_TOOL == sgdisk ]]; then
+        GPT_BAK+=.bin; sgdisk --backup="$GPT_BAK" "$t" >/dev/null 2>&1 || rc=$?
+        GPT_RESTORE="sgdisk --load-backup=$GPT_BAK $t"
+    else
+        GPT_BAK+=.sfdisk; sfdisk --dump "$t" > "$GPT_BAK" 2>/dev/null || rc=$?
+        GPT_RESTORE="sfdisk --no-reread $t < $GPT_BAK"
+    fi
+    (( rc == 0 )) || die "não consegui guardar a tabela GPT ($GPT_TOOL saiu com $rc); nada foi alterado."
+    [[ -s $GPT_BAK ]] || die "o $GPT_TOOL terminou sem erro, mas a cópia da tabela GPT não apareceu em $GPT_BAK; nada foi alterado."
+    ss=$(blockdev --getss "$t" 2>/dev/null || echo 512)
+    if [[ $ss == 512 ]]; then
+        img=$(mktemp --suffix=.img "$WORKDIR/gpt-confere.XXXXXX")
+        truncate -s "$(size_bytes "$t")" "$img"
+        if [[ $GPT_TOOL == sgdisk ]]; then sgdisk --load-backup="$GPT_BAK" "$img" >/dev/null 2>&1 || true
+        else sfdisk -q "$img" < "$GPT_BAK" >/dev/null 2>&1 || true; fi
+        [[ $(pt_rows "$img") == "$(pt_rows "$t")" ]] || { rm -f "$img"; die "a cópia da tabela GPT em $GPT_BAK não restaura as mesmas partições; nada foi alterado."; }
+        rm -f "$img"
+        echo "  Cópia da tabela GPT: $GPT_BAK (restaurada num disco de teste: mesmas partições)"
+    else
+        echo "  Cópia da tabela GPT: $GPT_BAK"
+    fi
+}
 
 # EFI própria ou gerada com "Esconder o NVMe": a entrada class-code FFFFFFFF em DeviceProperties tira o disco interno
 # da vista do macOS (ver fzmac_hw.py, opção --hide-nvme). Com o macOS indo para o disco interno ela tem de sair.
@@ -940,9 +1106,10 @@ register_oc_option() {   # register_oc_option DISCO N_DA_PARTIÇÃO_EFI
     efibootmgr | grep -E "^BootOrder|$OC_BOOT_LABEL" || true
 }
 
-# Grava a pasta EFI/OC preparada na partição EFI que o disco já tem. Só EFI/OC é escrita. Uma EFI/OC anterior é
-# copiada para a pasta de trabalho antes de ser trocada. A troca só acontece depois de a cópia nova conferir.
-ESP_DEV=''; ESP_MNT=''; ESP_OWN_MOUNT=0; ESP_OLD_BAK=''
+# Grava a pasta EFI/OC preparada na partição EFI que o disco já tem. Só EFI/OC é escrita. Antes de qualquer
+# gravação a partição EFI inteira é copiada para a pasta de trabalho e a cópia é conferida. A troca da EFI/OC só
+# acontece depois de a pasta nova conferir.
+ESP_DEV=''; ESP_MNT=''; ESP_OWN_MOUNT=0; ESP_OLD_BAK=''; ESP_FULL_BAK=''
 esp_open() {   # esp_open DISCO N: monta (ou acha montada) a partição EFI; define ESP_DEV e ESP_MNT
     ESP_DEV=$(part_dev "$1" "$2")
     [[ -b $ESP_DEV ]] || die "partição EFI $ESP_DEV não encontrada."
@@ -961,7 +1128,7 @@ esp_close() {
     if (( ESP_OWN_MOUNT )); then umount "$ESP_MNT"; ESP_OWN_MOUNT=0; fi
 }
 esp_plan() {   # esp_plan: confere o espaço antes de qualquer gravação; não altera nada
-    local need_mib avail_mib old_mib=0
+    local need_mib avail_mib old_mib=0 used_mib work_mib
     need_mib=$(( $(du -sm "$STAGED_EFI/EFI/OC" | cut -f1) + 8 ))
     avail_mib=$(( $(df -Pk "$ESP_MNT" | awk 'NR==2 {print $4}') / 1024 ))
     echo
@@ -969,15 +1136,27 @@ esp_plan() {   # esp_plan: confere o espaço antes de qualquer gravação; não 
     echo "  O OpenCore preparado ocupa ${need_mib} MiB e vai para a pasta EFI/OC."
     if [[ -e $ESP_MNT/EFI/OC ]]; then
         old_mib=$(du -sm "$ESP_MNT/EFI/OC" | cut -f1)
-        echo "  Já existe uma EFI/OC nela (${old_mib} MiB): é guardada em $WORKDIR antes de ser trocada."
+        echo "  Já existe uma EFI/OC nela (${old_mib} MiB): fica guardada na cópia da partição e é trocada pela nova."
     fi
     # a pasta nova é gravada ao lado da antiga e só depois trocada: as duas precisam caber ao mesmo tempo
     (( avail_mib >= need_mib )) \
         || die "não cabe: faltam $(( need_mib - avail_mib )) MiB livres em $ESP_DEV. Nada foi alterado."
+    used_mib=$(du -sm "$ESP_MNT" | cut -f1)
+    mkdir -p "$WORKDIR"
+    work_mib=$(( $(df -Pk "$WORKDIR" | awk 'NR==2 {print $4}') / 1024 ))
+    (( work_mib >= used_mib + 16 )) \
+        || die "a cópia da partição EFI (${used_mib} MiB) não cabe em $WORKDIR (${work_mib} MiB livres). Aponte FZ_WORKDIR para outra pasta. Nada foi alterado."
+    echo "  Antes de gravar, a partição EFI inteira (${used_mib} MiB) é copiada para $WORKDIR e a cópia é conferida."
     echo "  As outras pastas da partição (EFI/BOOT e a do sistema instalado) não são alteradas."
 }
 esp_write() {   # esp_write: grava EFI/OC na partição EFI aberta e confere
     local new=$ESP_MNT/EFI/OC.fznovo f sp
+    ESP_FULL_BAK=$WORKDIR/efi-antes-$(basename "$ESP_DEV")-$(date +%Y%m%d-%H%M%S)
+    info "Copiando a partição EFI inteira para $ESP_FULL_BAK ..."
+    mkdir -p "$ESP_FULL_BAK"
+    cp -r "$ESP_MNT/." "$ESP_FULL_BAK/" || die "a cópia da partição EFI falhou. Nada foi alterado."
+    diff -rq "$ESP_MNT" "$ESP_FULL_BAK" >/dev/null || die "a cópia da partição EFI não confere com o original. Nada foi alterado."
+    echo "  Cópia conferida: $(cd "$ESP_FULL_BAK" && find . -type f | wc -l) arquivos"
     info "Gravando o OpenCore em $ESP_DEV (pasta EFI/OC) ..."
     mkdir -p "$ESP_MNT/EFI"
     rm -rf "$new"
@@ -989,8 +1168,7 @@ esp_write() {   # esp_write: grava EFI/OC na partição EFI aberta e confere
     [[ $(cd "$STAGED_EFI/EFI/OC" && find . -type f | wc -l) == "$(cd "$new" && find . -type f | wc -l)" ]] \
         || { rm -rf "$new"; die "verificação: faltam arquivos na cópia. A partição EFI ficou como estava."; }
     if [[ -e $ESP_MNT/EFI/OC ]]; then
-        ESP_OLD_BAK=$WORKDIR/efi-oc-anterior-$(date +%Y%m%d-%H%M%S)
-        cp -r "$ESP_MNT/EFI/OC" "$ESP_OLD_BAK"
+        ESP_OLD_BAK=$ESP_FULL_BAK/EFI/OC
         rm -rf "$ESP_MNT/EFI/OC"
         echo "  EFI/OC anterior guardada em $ESP_OLD_BAK"
     fi
@@ -1000,40 +1178,132 @@ esp_write() {   # esp_write: grava EFI/OC na partição EFI aberta e confere
     echo "  EFI/OC: OpenCore.efi e config.plist conferem com o preparado, ScanPolicy=$sp"
 }
 
+gib() { awk -v s="$1" -v b="$2" 'BEGIN { printf "%.1f GiB", s * b / 1073741824 }'; }   # gib SETORES BYTES_POR_SETOR
+
+part_content() {   # part_content DEV: o que a partição tem (vazio: nenhuma assinatura, partição sem formato)
+    local out rc=0 ty lb pt
+    out=$(blkid -p -o export "$1" 2>/dev/null) || rc=$?
+    (( rc == 2 )) && return 0
+    (( rc == 0 )) || { echo "conteúdo não identificado (blkid saiu com $rc)"; return 0; }
+    ty=$(sed -n 's/^TYPE=//p' <<<"$out"); lb=$(sed -n 's/^LABEL=//p' <<<"$out"); pt=$(sed -n 's/^PTTYPE=//p' <<<"$out")
+    if [[ -n $ty ]]; then echo "$ty${lb:+ \"$lb\"}"
+    elif [[ -n $pt ]]; then echo "tabela de partições $pt"; fi   # só os dados da entrada GPT: partição sem formato
+}
+part_busy() {   # part_busy DEV: escreve o motivo e retorna 0 quando a partição está em uso
+    local d k
+    d=$(readlink -f "$1"); k=$(basename "$d")
+    if [[ -n $(lsblk -nro MOUNTPOINT "$d" 2>/dev/null | tr -d '[:space:]') ]] || findmnt -rn -S "$d" >/dev/null 2>&1; then
+        echo "montada em $( (findmnt -rno TARGET -S "$d" 2>/dev/null || lsblk -nro MOUNTPOINT "$d") | grep . | head -1), em uso"; return 0
+    fi
+    if awk -v d="$d" '$1 == d { f = 1 } END { exit !f }' /proc/swaps 2>/dev/null; then echo "swap ativa, em uso"; return 0; fi
+    if [[ -n $(ls -A "/sys/class/block/$k/holders" 2>/dev/null) ]]; then echo "em uso (LVM, RAID ou criptografia)"; return 0; fi
+    return 1
+}
+confirm_part_erase() {   # confirm_part_erase DEV CONTEÚDO
+    local a
+    echo
+    warn "$1 tem $2. Usar essa partição como destino apaga tudo o que está nela."
+    read -r -p "Digite o caminho exato ($1) para usar essa partição: " a || die "entrada encerrada."
+    [[ $a == "$1" ]] || die "confirmação não confere; nada foi alterado."
+}
+pick_dest() {   # pick_dest VAR "pergunta": número da lista de destinos -> índice
+    local __pv=$1 __n
+    while :; do
+        ask __n "$2" 1
+        if [[ $__n =~ ^[0-9]+$ ]] && (( __n >= 1 && __n <= ${#C_KIND[@]} )); then printf -v "$__pv" '%s' $(( __n - 1 )); return; fi
+        warn "escolha um número de 1 a ${#C_KIND[@]}."
+    done
+}
+
+# Destinos: os trechos livres da GPT (1 GiB ou mais) e as partições que não estão em uso, inclusive as criadas no
+# cfdisk/gparted e não formatadas (sem assinatura de sistema de arquivos). Partição EFI, reservadas (MSR, BIOS boot,
+# recovery do Windows, swap, LVM, RAID, LUKS) e partições montadas não entram. Partição com sistema de arquivos entra,
+# com aviso, e só é usada depois de o usuário digitar o caminho dela.
 mode_free() {
-    local t type id ss first last free_mib rec_min d gptbak before after n rec_n=0 mac_n rec_end mac_start a b old p
-    local esp_n='' with_rec=1 with_oc=0 mac_gib=resto mac_end what
-    need sgdisk mkfs.vfat partx blkid blockdev udevadm python3 sha256sum
+    local t type id ss al rows a n s e ty nm c p d i blocked='' esp_n='' with_rec=1 with_oc=0 mac_gib=resto
+    local used_n max_n maxn rec_min mi ri=-1 r_mode=none r_start=0 r_end=0 r_part='' m_start m_end m_part=''
+    local mac_s mac_e mac_n=0 rec_n=0 mac_inplace=0 del_n='' reuse='' after old avail rec_desc
+    local -a C_KIND=() C_START=() C_END=() C_NUM=() C_DESC=() C_DATA=() disks=() nums=() touched=()
+    need mkfs.vfat partx blkid blockdev udevadm python3 sha256sum wipefs
+    gpt_tool
     echo
     echo "Discos:"
-    lsblk -dpno NAME,SIZE,TRAN,MODEL -e 1,7,11 | sed 's/^/  /'
+    mapfile -t disks < <(lsblk -dpno NAME -e 1,7,11 | grep -v "^/dev/zram")
+    for i in "${!disks[@]}"; do printf '  %d) %s\n' $(( i + 1 )) "$(lsblk -dpno NAME,SIZE,TRAN,MODEL "${disks[i]}")"; done
     echo
-    ask a "Disco que tem o espaço livre (o disco inteiro, ex.: /dev/nvme0n1)" ""
+    d=''; (( ${#disks[@]} == 1 )) && d=1
+    ask a "Disco onde vai o macOS (número da lista ou caminho, ex.: /dev/nvme0n1)" "$d"
+    if [[ $a =~ ^[0-9]+$ ]] && (( a >= 1 && a <= ${#disks[@]} )); then a=${disks[a-1]}; fi
     t=$(readlink -f "$a")
     [[ -b $t ]] || die "$a não é um dispositivo de bloco."
     type=$(lsblk -dno TYPE "$t")
     if [[ $type != disk ]]; then
         [[ $ALLOW_VIRTUAL == 1 && $type =~ ^(loop|lvm)$ ]] || die "$t é $type; escolha o disco inteiro."
     fi
-    [[ $(blkid -p -s PTTYPE -o value "$t" 2>/dev/null || lsblk -dno PTTYPE "$t") == gpt ]] || die "$t não tem tabela GPT; este modo só acrescenta partições em disco GPT."
+    rows=$(pt_rows "$t") || die "$t não tem tabela GPT; este modo só trabalha em disco GPT."
     id=$(disk_identity "$t")
-    ss=$(blockdev --getss "$t")
-    first=$(sgdisk -F "$t"); last=$(sgdisk -E "$t")
-    [[ $first =~ ^[0-9]+$ && $last =~ ^[0-9]+$ ]] && (( last > first )) || die "não há espaço livre em $t."
-    free_mib=$(( (last - first + 1) * ss / 1048576 ))
-    echo
-    echo "Tabela atual de $t (nada aqui será alterado):"
-    part_rows "$t" | sed 's/^/  /'
-    echo "Maior trecho livre: setores $first a $last, $(( free_mib / 1024 )) GiB."
-    esp_n=$(esp_number "$t")
+    ss=$(blockdev --getss "$t"); al=$(( 1048576 / ss ))
 
     echo
-    echo "O que criar no espaço livre:"
-    echo "  1) CATREC (recovery da Apple) + MACOS: duas partições novas. Para quem não tem outro instalador do macOS."
-    echo "  2) Só MACOS: uma partição nova. O instalador vem de outro disco (um macOS que já roda ou outro CATREC)."
+    echo "Tabela atual de $t:"
+    while IFS=$'\t' read -r n s e ty _ nm; do
+        [[ -n $n ]] || continue
+        p=$(part_dev "$t" "$n")
+        printf '  %-3s %-16s %11s  %-20s %s\n' "$n" "$(basename "$p")" "$(gib $(( e - s + 1 )) "$ss")" "${nm:-(sem nome)}" "$(part_content "$p")"
+    done <<<"$rows"
+    used_n=$(grep -c . <<<"$rows" || true)
+    max_n=$(pt_table_len "$t"); max_n=${max_n:-128}
+    echo "Tabela GPT: $used_n de $max_n partições em uso. Há lugar na tabela para as partições novas; o que limita é o espaço livre."
+
+    while read -r s e; do
+        [[ -n $s ]] || continue
+        C_KIND+=(livre); C_START+=("$s"); C_END+=("$e"); C_NUM+=(''); C_DATA+=('')
+        C_DESC+=("espaço livre (setores $s a $e)")
+    done < <(pt_free "$t")
+    while IFS=$'\t' read -r n s e ty _ nm; do
+        [[ -n $n ]] || continue
+        p=$(part_dev "$t" "$n")
+        if [[ $ty == "$T_ESP" ]]; then blocked+="  $p: partição EFI (pode receber só o OpenCore, mais abaixo)"$'\n'; continue; fi
+        if [[ " $T_RESERVED " == *" $ty "* ]]; then blocked+="  $p: reservada do sistema (tipo $ty)"$'\n'; continue; fi
+        if c=$(part_busy "$p"); then blocked+="  $p: $c"$'\n'; continue; fi
+        c=$(part_content "$p")
+        C_KIND+=(partição); C_START+=("$s"); C_END+=("$e"); C_NUM+=("$n"); C_DATA+=("$c")
+        C_DESC+=("partição $n, $(basename "$p")${nm:+ \"$nm\"}: ${c:-sem sistema de arquivos}${c:+ (será apagada)}")
+    done <<<"$rows"
+    (( ${#C_KIND[@]} )) || die "$t não tem trecho livre de 1 GiB ou mais nem partição que possa ser usada. Nada foi alterado."
+    echo
+    echo "Destinos possíveis em $t:"
+    for i in "${!C_KIND[@]}"; do
+        printf '  %d) %11s  %s\n' $(( i + 1 )) "$(gib $(( C_END[i] - C_START[i] + 1 )) "$ss")" "${C_DESC[i]}"
+    done
+    if [[ -n $blocked ]]; then echo "Não podem ser destino:"; printf '%s' "$blocked"; fi
+    if (( ${#C_KIND[@]} == 1 )); then mi=0; echo "Destino do macOS: 1, o único da lista."
+    else echo; pick_dest mi "Destino da partição MACOS (número da lista)"; fi
+    m_start=${C_START[mi]}; m_end=${C_END[mi]}; m_part=${C_NUM[mi]}
+    [[ -n ${C_DATA[mi]} ]] && confirm_part_erase "$(part_dev "$t" "$m_part")" "${C_DATA[mi]}"
+
+    echo
+    echo "O que criar:"
+    echo "  1) CATREC (recovery da Apple e ferramentas) + MACOS: o disco fica completo, instala e inicia o macOS sozinho."
+    echo "     É o caminho indicado; na dúvida, aperte Enter."
+    echo "  2) Só MACOS: para quem já tem o instalador em outro disco (um macOS que já roda ou outro CATREC)."
     while :; do ask a "Partições" "1"; [[ $a =~ ^[12]$ ]] && break; warn "opção inválida."; done
     [[ $a == 2 ]] && with_rec=0
 
+    mapfile -t nums < <(esp_numbers "$t")
+    if (( ${#nums[@]} > 1 )); then
+        echo
+        echo "Este disco tem ${#nums[@]} partições EFI:"
+        for i in "${!nums[@]}"; do printf '  %d) %s\n' $(( i + 1 )) "$(part_dev "$t" "${nums[i]}")"; done
+        while :; do
+            ask a "Partição EFI que pode receber o OpenCore (número da lista)" 1
+            [[ $a =~ ^[0-9]+$ ]] && (( a >= 1 && a <= ${#nums[@]} )) && break
+            warn "opção inválida."
+        done
+        esp_n=${nums[a-1]}
+    elif (( ${#nums[@]} == 1 )); then
+        esp_n=${nums[0]}
+    fi
     if [[ -n $esp_n ]]; then
         echo
         echo "Este disco já tem partição EFI ($(part_dev "$t" "$esp_n")). OpenCore:"
@@ -1071,75 +1341,162 @@ mode_free() {
         first_boot_setup
         obtain_recovery
         rec_min=$(( $(du -sm "$RECOVERY_DIR" | cut -f1) + 64 ))
-        d=1024; (( rec_min > d )) && d=$rec_min
-        echo
-        number REC_MIB "Partição CATREC, recovery (MiB)" "$d" "$rec_min"
-    fi
-    (( free_mib - REC_MIB > 0 )) || die "o trecho livre não comporta a partição CATREC."
-    echo
-    echo "Sobram $(( (free_mib - REC_MIB) / 1024 )) GiB para o macOS.  Enter = usar todo o resto  |  N = tamanho em GiB"
-    while :; do
-        ask mac_gib "Partição MACOS (GiB)" "resto"
-        if [[ $mac_gib == resto ]]; then
-            (( (free_mib - REC_MIB) / 1024 >= MIN_MAC_GIB )) && break
-            warn "o resto tem $(( (free_mib - REC_MIB) / 1024 )) GiB. O projeto só testou com ${MIN_MAC_GIB} GiB ou mais; o instalador da Apple pode pedir mais espaço."
-            yesno "Tentar assim mesmo?" n && break
-        elif [[ $mac_gib =~ ^[1-9][0-9]*$ ]]; then
-            if (( mac_gib * 1024 > free_mib - REC_MIB )); then warn "não cabe: máximo de $(( (free_mib - REC_MIB) / 1024 )) GiB."
-            elif (( mac_gib < MIN_MAC_GIB )); then
-                warn "o projeto só testou com ${MIN_MAC_GIB} GiB ou mais; o instalador da Apple pode pedir mais espaço."
-                yesno "Tentar com ${mac_gib} GiB assim mesmo?" n && break
-            else break; fi
-        else
-            warn "resposta inválida."
+        d=$(rec_default "$rec_min")
+        r_mode=junto
+        if (( ${#C_KIND[@]} > 1 )); then
+            echo
+            echo "Onde fica a CATREC:  Enter = no início do destino do MACOS (item $(( mi + 1 )))  |  número = outro item da lista"
+            while :; do
+                ask a "CATREC" "junto"
+                if [[ $a == junto || $a == "$(( mi + 1 ))" ]]; then r_mode=junto; break; fi
+                if [[ $a =~ ^[0-9]+$ ]] && (( a >= 1 && a <= ${#C_KIND[@]} )); then
+                    ri=$(( a - 1 ))
+                    avail=$(( (C_END[ri] - C_START[ri] + 1) * ss / 1048576 ))
+                    if (( avail < rec_min )); then warn "o item $a tem ${avail} MiB; o recovery precisa de ${rec_min} MiB."; continue; fi
+                    if [[ ${C_KIND[ri]} == partição ]]; then r_mode=partição; else r_mode=livre; fi
+                    break
+                fi
+                warn "resposta inválida."
+            done
         fi
-    done
-    n=$(part_rows "$t" | awk '{print $1}' | sort -n | tail -1); n=${n:-0}
-    if (( with_rec )); then rec_n=$(( n + 1 )); mac_n=$(( n + 2 )); what="as duas partições novas"
-    else mac_n=$(( n + 1 )); what="a partição nova"; fi
+        case $r_mode in
+            partição)
+                [[ -n ${C_DATA[ri]} ]] && confirm_part_erase "$(part_dev "$t" "${C_NUM[ri]}")" "${C_DATA[ri]}"
+                r_start=${C_START[ri]}; r_end=${C_END[ri]}; r_part=${C_NUM[ri]}
+                REC_MIB=$(( (r_end - r_start + 1) * ss / 1048576 ))
+                echo "  CATREC: a partição $r_part inteira, ${REC_MIB} MiB." ;;
+            livre)
+                avail=$(( (C_END[ri] - C_START[ri] + 1) * ss / 1048576 ))
+                (( d > avail )) && d=$avail
+                while :; do
+                    number REC_MIB "Partição CATREC, recovery (MiB)" "$d" "$rec_min"
+                    (( REC_MIB <= avail )) && break
+                    warn "não cabe: o item $(( ri + 1 )) tem ${avail} MiB."
+                done
+                r_start=${C_START[ri]} ;;
+            junto)
+                echo
+                number REC_MIB "Partição CATREC, recovery (MiB)" "$d" "$rec_min"
+                r_start=$m_start ;;
+        esac
+        [[ $r_mode == partição ]] || r_end=$(( r_start + REC_MIB * 1048576 / ss - 1 ))
+    fi
+
+    if [[ $r_mode == junto ]]; then mac_s=$(( (r_end / al + 1) * al )); else mac_s=$m_start; fi
+    (( mac_s + al < m_end )) || die "o destino do MACOS não comporta a CATREC (${REC_MIB} MiB) e o macOS. Nada foi alterado."
+    avail=$(( (m_end - mac_s + 1) * ss / 1073741824 ))
     echo
-    echo "Plano (só no espaço livre):"
-    (( with_rec )) && echo "  $rec_n  CATREC  FAT32  ${REC_MIB} MiB   recovery da Apple ($RECOVERY_DIR)"
-    if [[ $mac_gib == resto ]]; then echo "  $mac_n  MACOS   sem formato, o resto do trecho livre; o macOS formata em APFS"
-    else echo "  $mac_n  MACOS   sem formato, ${mac_gib} GiB; o macOS formata em APFS"; fi
+    if [[ -n $m_part && $r_mode != junto ]]; then
+        echo "MACOS: a partição $m_part inteira, $(gib $(( m_end - mac_s + 1 )) "$ss")."
+        if (( avail < MIN_MAC_GIB )); then
+            warn "o projeto só testou com ${MIN_MAC_GIB} GiB ou mais; o instalador da Apple pode pedir mais espaço."
+            yesno "Usar assim mesmo?" n || die "nada foi alterado."
+        fi
+    else
+        echo "Sobram $avail GiB para o macOS.  Enter = usar todo o resto  |  N = tamanho em GiB"
+        while :; do
+            ask mac_gib "Partição MACOS (GiB)" "resto"
+            if [[ $mac_gib == resto ]]; then
+                (( avail >= MIN_MAC_GIB )) && break
+                warn "o resto tem $avail GiB. O projeto só testou com ${MIN_MAC_GIB} GiB ou mais; o instalador da Apple pode pedir mais espaço."
+                yesno "Tentar assim mesmo?" n && break
+            elif [[ $mac_gib =~ ^[1-9][0-9]*$ ]]; then
+                if (( mac_gib > avail )); then warn "não cabe: máximo de $avail GiB."
+                elif (( mac_gib < MIN_MAC_GIB )); then
+                    warn "o projeto só testou com ${MIN_MAC_GIB} GiB ou mais; o instalador da Apple pode pedir mais espaço."
+                    yesno "Tentar com ${mac_gib} GiB assim mesmo?" n && break
+                else break; fi
+            else
+                warn "resposta inválida."
+            fi
+        done
+    fi
+    if [[ $mac_gib == resto ]]; then mac_e=$m_end; else mac_e=$(( mac_s + mac_gib * 1073741824 / ss - 1 )); fi
+
+    # números: uma partição existente usada inteira e sem mudança de tamanho fica com o número, o UUID e os limites
+    # dela (só tipo e nome mudam); uma partição dividida sai da tabela e o número dela vai para a primeira nova.
+    maxn=$(awk -F'\t' 'NF { print $1 }' <<<"$rows" | sort -n | tail -1); maxn=${maxn:-0}
+    if [[ -n $m_part ]]; then
+        if [[ $r_mode != junto && $mac_gib == resto ]]; then mac_inplace=1; mac_n=$m_part
+        else del_n=$m_part; reuse=$m_part; fi
+    fi
+    if (( with_rec )); then
+        if [[ $r_mode == partição ]]; then rec_n=$r_part
+        elif [[ -n $reuse ]]; then rec_n=$reuse; reuse=''
+        else maxn=$(( maxn + 1 )); rec_n=$maxn; fi
+    fi
+    if (( ! mac_inplace )); then
+        if [[ -n $reuse ]]; then mac_n=$reuse; reuse=''
+        else maxn=$(( maxn + 1 )); mac_n=$maxn; fi
+    fi
+    (( maxn <= max_n )) || die "a tabela GPT de $t tem $max_n entradas e o plano precisa da entrada $maxn. Nada foi alterado."
+    touched=()
+    [[ -n $del_n ]] && touched+=("$del_n")
+    (( with_rec )) && [[ $rec_n != "$del_n" ]] && touched+=("$rec_n")
+    [[ $mac_n != "$del_n" ]] && touched+=("$mac_n")
+
+    echo
+    echo "Plano para $t (as outras partições não mudam):"
+    [[ -n $del_n ]] && echo "  $del_n  a partição existente sai da tabela; o espaço dela recebe as partições abaixo"
+    if (( with_rec )); then
+        if [[ $r_mode == partição ]]; then rec_desc="a partição $rec_n que já existe, formatada"; else rec_desc="nova, setores $r_start a $r_end"; fi
+        echo "  $rec_n  CATREC  FAT32  ${REC_MIB} MiB, $rec_desc; recovery da Apple ($RECOVERY_DIR)"
+    fi
+    if (( mac_inplace )); then echo "  $mac_n  MACOS   sem formato, $(gib $(( mac_e - mac_s + 1 )) "$ss"), a partição $mac_n que já existe; o macOS formata em APFS"
+    else echo "  $mac_n  MACOS   sem formato, $(gib $(( mac_e - mac_s + 1 )) "$ss"), setores $mac_s a $mac_e; o macOS formata em APFS"; fi
     (( with_oc )) && echo "  $esp_n  EFI     já existe: recebe só a pasta EFI/OC (OpenCore) e uma opção de boot no fim da ordem"
-    mkdir -p "$WORKDIR"
-    gptbak=$WORKDIR/gpt-$(basename "$t")-$(date +%Y%m%d-%H%M%S).bin
-    sgdisk --backup="$gptbak" "$t" >/dev/null || die "não consegui guardar a tabela GPT; nada foi alterado."
-    echo "  Cópia da tabela GPT atual: $gptbak"
+    pt_backup "$t"
     echo
-    read -r -p "Digite o caminho exato ($t) para criar $what no espaço livre: " a || die "entrada encerrada."
+    read -r -p "Digite o caminho exato ($t) para gravar esse plano: " a || die "entrada encerrada."
     [[ $a == "$t" ]] || die "confirmação não confere; nada foi alterado."
     [[ $(disk_identity "$t") == "$id" ]] || die "$t mudou desde a escolha (disco trocado?); nada foi alterado."
-    [[ $(sgdisk -F "$t") == "$first" && $(sgdisk -E "$t") == "$last" ]] || die "o espaço livre de $t mudou; nada foi alterado."
-    before=$(part_rows "$t")
+    [[ $(pt_rows "$t") == "$rows" ]] || die "a tabela de $t mudou desde a escolha; nada foi alterado."
+    for n in "${touched[@]}"; do
+        p=$(part_dev "$t" "$n")
+        [[ -b $p ]] || continue
+        if c=$(part_busy "$p"); then die "$p ficou $c; nada foi alterado."; fi
+    done
 
-    mac_start=$first
+    info "Gravando a tabela GPT ($GPT_TOOL) ..."
+    if [[ -n $del_n ]]; then pt_del "$t" "$del_n" || die "não consegui tirar a partição $del_n. Restaure a tabela com: $GPT_RESTORE"; fi
     if (( with_rec )); then
-        info "Criando as partições $rec_n (CATREC) e $mac_n (MACOS) ..."
-        sgdisk -n"$rec_n":"$first":+"${REC_MIB}"M -t"$rec_n":0700 -c"$rec_n":CATREC "$t" >/dev/null
-        rec_end=$(sgdisk -i "$rec_n" "$t" | sed -n 's/^Last sector: \([0-9]*\).*/\1/p')
-        mac_start=$(( (rec_end / 2048 + 1) * 2048 ))
-        (( mac_start < last )) || die "não sobrou espaço para a partição MACOS (restaure com: sgdisk --load-backup=$gptbak $t)."
-    else
-        info "Criando a partição $mac_n (MACOS) ..."
+        if [[ $r_mode == partição ]]; then pt_set "$t" "$rec_n" "$T_BASIC" CATREC
+        else pt_new "$t" "$rec_n" "$r_start" "$r_end" "$T_BASIC" CATREC; fi \
+            || die "não consegui gravar a partição CATREC. Restaure a tabela com: $GPT_RESTORE"
     fi
-    if [[ $mac_gib == resto ]]; then mac_end=$last; else mac_end=+${mac_gib}G; fi
-    sgdisk -n"$mac_n":"$mac_start":"$mac_end" -t"$mac_n":af00 -c"$mac_n":MACOS "$t" >/dev/null
-    after=$(part_rows "$t")
+    if (( mac_inplace )); then pt_set "$t" "$mac_n" "$T_HFS" MACOS
+    else pt_new "$t" "$mac_n" "$mac_s" "$mac_e" "$T_HFS" MACOS; fi \
+        || die "não consegui gravar a partição MACOS. Restaure a tabela com: $GPT_RESTORE"
+    after=$(pt_rows "$t")
     while IFS= read -r old; do
-        grep -qxF "$old" <<<"$after" || die "a partição '$old' mudou. Restaure a tabela com: sgdisk --load-backup=$gptbak $t"
-    done <<<"$before"
-    echo "  Partições antigas: iguais às de antes"
-    partx -a "$t" 2>/dev/null || partx -u "$t" 2>/dev/null || true
-    udevadm settle
-    (( with_rec )) && wait_part "$(part_dev "$t" "$rec_n")"
-    wait_part "$(part_dev "$t" "$mac_n")"
-    dd if=/dev/zero of="$(part_dev "$t" "$mac_n")" bs=1M count=16 conv=fsync status=none
+        [[ -n $old ]] || continue
+        [[ " ${touched[*]} " == *" ${old%%$'\t'*} "* ]] && continue
+        grep -qxF "$old" <<<"$after" || die "a partição '${old%%$'\t'*}' mudou. Restaure a tabela com: $GPT_RESTORE"
+    done <<<"$rows"
+    echo "  Partições que não fazem parte do plano: iguais às de antes"
+    (( ! with_rec )) || [[ $(awk -F'\t' -v n="$rec_n" '$1 == n { print $2, $3, $4 }' <<<"$after") == "$r_start $r_end $T_BASIC" ]] \
+        || die "a partição CATREC não ficou como planejado. Restaure a tabela com: $GPT_RESTORE"
+    [[ $(awk -F'\t' -v n="$mac_n" '$1 == n { print $2, $3, $4 }' <<<"$after") == "$mac_s $mac_e $T_HFS" ]] \
+        || die "a partição MACOS não ficou como planejado. Restaure a tabela com: $GPT_RESTORE"
+    pt_verify "$t" || die "verificação: a tabela GPT tem problemas. Restaure com: $GPT_RESTORE"
+    echo "  GPT: sem problemas"
+    pt_kernel "$t" "${touched[@]}"
+    for n in $rec_n $mac_n; do
+        (( n )) || continue
+        p=$(part_dev "$t" "$n")
+        wait_part "$p"
+        s=$(awk -F'\t' -v n="$n" '$1 == n { print $3 - $2 + 1 }' <<<"$after")
+        [[ $(blockdev --getsz "$p") == $(( s * ss / 512 )) ]] \
+            || die "o kernel ainda vê $p com o tamanho antigo. Reinicie o computador e rode a opção 6 de novo (o plano já está gravado), ou restaure: $GPT_RESTORE"
+    done
+    p=$(part_dev "$t" "$mac_n")
+    wipefs -a -q "$p" 2>/dev/null || true
+    dd if=/dev/zero of="$p" bs=1M count=16 conv=fsync status=none
 
     if (( with_rec )); then
         info "Gravando o recovery na partição CATREC ..."
         p=$(part_dev "$t" "$rec_n")
+        wipefs -a -q "$p" 2>/dev/null || true
         mkfs.vfat -F32 -n CATREC "$p" >/dev/null
         mount_tmp "$p"
         copy_mac_tools "$MNT"
@@ -1155,10 +1512,9 @@ mode_free() {
         echo "  CATREC: BaseSystem.dmg confere, sha256 ${a:0:16}..."
         unmount_all
     fi
-    a=$(sgdisk -v "$t" 2>&1 || true)
-    [[ $a == *'No problems found'* ]] || die "verificação: a tabela GPT tem problemas. Restaure com: sgdisk --load-backup=$gptbak $t"
-    echo "  GPT: sem problemas"
-    part_rows "$t" | sed 's/^/  /'
+    pt_rows "$t" | while IFS=$'\t' read -r n s e _ _ nm; do
+        printf '  %-3s %-16s %11s  %s\n' "$n" "$(basename "$(part_dev "$t" "$n")")" "$(gib $(( e - s + 1 )) "$ss")" "${nm:-(sem nome)}"
+    done
     info "Partições prontas em $t."
 
     if (( with_oc )); then
@@ -1187,25 +1543,26 @@ mode_free() {
         echo "     Ele baixa o instalador completo da Apple, formata a partição MACOS em APFS e abre o instalador."
         echo "  3. Sem outro macOS: no menu do OpenCore escolha \"${MENU_LABEL}\" (CATREC), Disk Utility > partição MACOS > Erase,"
         echo "     APFS, e Reinstall macOS. O recovery instala a versão mais recente que a Apple entrega para ele."
-        echo "  Para desfazer: apague as partições $rec_n e $mac_n ou restaure a tabela com: sgdisk --load-backup=$gptbak $t"
+        echo "  Para desfazer a tabela (volta exatamente ao que era antes): $GPT_RESTORE"
     else
         echo "  2. No macOS que já roda no outro disco, rode o fzmac-sequoia.command (pasta mac/ deste pacote; no disco feito pelo"
         echo "     instalador ela está em /Volumes/CATREC/fzmac): bash fzmac-sequoia.command 15.8.3"
         echo "     Ele baixa o instalador completo da Apple, formata a partição MACOS em APFS e abre o instalador."
         echo "  3. Ou inicie o recovery de outro disco (CATREC), Disk Utility > partição MACOS > Erase, APFS, e Reinstall macOS."
-        echo "  Para desfazer: apague a partição $mac_n ou restaure a tabela com: sgdisk --load-backup=$gptbak $t"
+        echo "  Para desfazer a tabela (volta exatamente ao que era antes): $GPT_RESTORE"
     fi
     if (( with_oc )); then
         echo "  Para tirar o OpenCore: apague a pasta EFI/OC de $(part_dev "$t" "$esp_n")${OC_BOOT_NUM:+ e a opção de boot (efibootmgr -b $OC_BOOT_NUM -B)}."
-        [[ -n $ESP_OLD_BAK ]] && echo "  A EFI/OC que estava lá antes ficou em $ESP_OLD_BAK"
+        [[ -n $ESP_FULL_BAK ]] && echo "  A partição EFI como estava antes ficou copiada em $ESP_FULL_BAK"
     fi
     first_boot_notes
 }
 
+
 # ------------------------------------------------------------------ 2. imagem
 mode_image() {
     local f gib
-    need sgdisk mkfs.vfat losetup wipefs udevadm python3 sha256sum
+    need sfdisk mkfs.vfat losetup wipefs udevadm python3 sha256sum
     echo
     ask f "Arquivo de imagem" "$WORKDIR/macos-bootavel.img"
     [[ ! -b $f ]] || die "$f é um dispositivo; use a opção 1."
@@ -1228,7 +1585,8 @@ mode_image() {
 # ------------------------------------------------------------------ 3. gravar imagem
 mode_flash() {
     local f t isz tsz id
-    need dd cmp sgdisk blockdev
+    need dd cmp sfdisk blockdev
+    gpt_tool
     echo
     ask f "Imagem a gravar" "$WORKDIR/macos-bootavel.img"
     [[ -f $f ]] || die "$f não existe."
@@ -1245,11 +1603,12 @@ mode_flash() {
     info "Verificando byte a byte ..."
     cmp -n "$isz" "$f" "$t" || die "verificação: o disco difere da imagem."
     echo "  $((isz/1048576)) MiB comparados, sem diferença"
-    sgdisk -e "$t" >/dev/null 2>&1 || true
-    isz=$(sgdisk -v "$t" 2>&1 || true)
-    [[ $isz == *'No problems found'* ]] || die "a tabela GPT do disco tem problemas."
+    # a cópia de reserva da GPT vai para o fim do disco, que pode ser maior que a imagem
+    if [[ $GPT_TOOL == sgdisk ]]; then sgdisk -e "$t" >/dev/null 2>&1 || true
+    else sfdisk -q --relocate gpt-bak-std "$t" >/dev/null 2>&1 || true; fi
+    pt_verify "$t" || die "a tabela GPT do disco tem problemas."
     [[ -b $t ]] && { blockdev --rereadpt "$t" 2>/dev/null || true; }
-    sgdisk -p "$t" | sed -n '/^Number/,$p'
+    pt_print "$t"
     info "Imagem gravada e verificada em $t."
     maybe_register_boot "$t"
     offer_boot_test "$t"
@@ -1406,7 +1765,7 @@ echo "  2) Arquivo de imagem (.img)"
 echo "  3) Gravar imagem pronta em um disco"
 echo "  4) Testar o boot de um disco ou imagem numa VM"
 echo "  5) Montar o pacote para abrir uma issue no projeto (opcional)"
-echo "  6) Espaço livre de um disco que já tem outro sistema (só cria partições novas; OpenCore na EFI que já existe)"
+echo "  6) Disco que já tem outro sistema: escolha o espaço livre ou a partição (até sem formato) para o macOS"
 echo "  0) Sair"
 echo
 while :; do

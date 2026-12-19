@@ -51,7 +51,7 @@ As regras seguem o [OpenCore Install Guide da Dortania](https://dortania.github.
 | Build da EFI + `fzmac_hw.py validate` + `ocvalidate` (OpenCore 1.0.8) | ✅ | Offline (`walker02-real.json`; perfil `pop-real` com tabelas ACPI) |
 | Geração de `SSDT-CPUR-FZ`, `SSDT-I2CSTA-FZ` e `SSDT-XOSI` a partir das tabelas ACPI do destino | ✅ | Offline (build do `pop-real`) |
 | Modos de menu `etapas` e `manual`, `fzmac_issue.py pack`, `--identity-from` (serial/MLB/UUID/ROM mantidos) | ✅ | Offline (testes locais, 15/11) |
-| Opção 6 num disco de imagem: só partições novas, OpenCore gravado na partição EFI existente, opção de boot no fim da ordem (`tests/opcao6.sh`, 29 verificações) | ✅ | CI (dispositivo de loop, FAT32) |
+| Opção 6 num disco de imagem: espaço livre, partições criadas antes (até sem formato) ou divididas, tabela escrita pelo `sgdisk` ou pelo `sfdisk`, cópia da GPT conferida, OpenCore gravado na partição EFI existente, opção de boot no fim da ordem (`tests/opcao6.sh`, 13 casos, 69 verificações) | ✅ | CI (dispositivo de loop, FAT32) |
 
 | Também incluído |
 |---|
@@ -172,9 +172,9 @@ Na **máquina que vai gravar o disco**, como root:
 sudo ./fzmacinstall.sh
 ```
 
-Menu principal: `1)` disco físico ou externo bootável, `2)` arquivo de imagem `.img`, `3)` gravar imagem pronta em um disco, `4)` testar o boot de um disco ou imagem numa VM, `5)` montar o pacote opcional para abrir uma issue, `6)` espaço livre de um disco que já tem outro sistema (só cria partições novas; o OpenCore pode ir para a partição EFI que o disco já tem). Na opção 1, escolha o perfil `1` (esta máquina) ou `2` (JSON do destino). O instalador analisa o hardware, pergunta a versão do macOS, a rede do recovery, o modo de vídeo, o menu e o particionamento, pede a confirmação **digitando o caminho do disco**, grava e relê o que gravou.
+Menu principal: `1)` disco físico ou externo bootável, `2)` arquivo de imagem `.img`, `3)` gravar imagem pronta em um disco, `4)` testar o boot de um disco ou imagem numa VM, `5)` montar o pacote opcional para abrir uma issue, `6)` disco que já tem outro sistema (você escolhe o espaço livre ou a partição, até sem formato, para o macOS; o OpenCore pode ir para a partição EFI que o disco já tem). Na opção 1, escolha o perfil `1` (esta máquina) ou `2` (JSON do destino). O instalador analisa o hardware, pergunta a versão do macOS, a rede do recovery, o modo de vídeo, o menu e o particionamento, pede a confirmação **digitando o caminho do disco**, grava e relê o que gravou.
 
-**Opção 6, ao lado de um Linux/Windows existente (ex.: o NVMe interno):** cria só partições novas, no maior trecho livre de um disco GPT, sem apagar, mover ou alterar nenhuma partição existente. Você escolhe entre `CATREC` (FAT32, recovery da Apple, ferramentas de `mac/`) mais `MACOS` (sem formato), ou só `MACOS` quando o instalador do macOS vem de outro disco, e o tamanho da `MACOS`. Quando o disco já tem partição EFI, o instalador pode gravar o OpenCore nela, na pasta própria `EFI/OC`, e criar uma opção de boot do firmware para `\EFI\OC\OpenCore.efi` no fim da ordem de boot: o macOS desse disco passa a iniciar sem outro disco ligado, e o sistema já instalado continua iniciando primeiro. Do que já está na partição EFI nada é alterado (`EFI/BOOT` e a pasta do sistema instalado ficam como estão); uma `EFI/OC` anterior é copiada para a pasta de trabalho antes de ser trocada; uma entrada que esconde o disco interno do macOS (`class-code` `FFFFFFFF`) é oferecida para retirada na cópia. Antes guarda a tabela GPT (`sgdisk --backup`; para voltar, `sgdisk --load-backup=ARQUIVO DISCO`), pede que você digite o caminho do disco e confere no fim que as partições antigas não mudaram. Sem OpenCore no disco, o boot continua sendo pelo disco ou pendrive que você já usa; o `config.plist` dele não pode esconder o disco de destino.
+**Opção 6, ao lado de um Linux/Windows existente (ex.: o NVMe interno):** num disco GPT, o instalador lista todos os lugares onde o macOS pode ir: cada trecho livre de 1 GiB ou mais e cada partição que não está em uso, com tamanho, nome e conteúdo, inclusive a partição criada antes no cfdisk ou no gparted e deixada sem formato. Você escolhe pelo número onde fica a `MACOS` (sem formato; o macOS formata em APFS) e onde fica a `CATREC` (FAT32, recovery da Apple, ferramentas de `mac/`): no início do mesmo destino (Enter) ou noutro item da lista. A partição EFI, as reservadas e as montadas aparecem à parte e nunca são tocadas; partição com sistema de arquivos só é usada depois de você digitar o caminho dela. A `CATREC` nasce com o dobro do tamanho do recovery mais 1 GiB reservado para o SystemRescue. O caminho indicado, Enter em cada pergunta, cria `CATREC` + `MACOS` e põe o OpenCore na partição EFI que o disco já tem: o disco passa a instalar e iniciar o macOS sozinho. Só `MACOS` é a escolha de quem já tem o instalador do macOS em outro disco. O OpenCore vai para a pasta própria `EFI/OC`, com uma opção de boot do firmware para `\EFI\OC\OpenCore.efi` no fim da ordem de boot, e o sistema já instalado continua iniciando primeiro. Do que já está na partição EFI nada é alterado (`EFI/BOOT` e a pasta do sistema instalado ficam como estão); antes de qualquer gravação, a partição EFI inteira é copiada para a pasta de trabalho e a cópia é conferida; uma entrada que esconde o disco interno do macOS (`class-code` `FFFFFFFF`) é oferecida para retirada na cópia. A tabela GPT é escrita pelo `sgdisk` quando ele funciona no sistema (testado antes num disco de teste) e, senão, pelo `sfdisk`; a cópia da tabela é conferida restaurando-a num disco de teste, e o instalador para se ela não bater. Ele pede que você digite o caminho do disco, confere no fim que as outras partições não mudaram e que o kernel vê as novas, e mostra como voltar (`sgdisk --load-backup=ARQUIVO DISCO` ou `sfdisk --no-reread DISCO < ARQUIVO`). Sem OpenCore no disco, o boot continua sendo pelo disco ou pendrive que você já usa; o `config.plist` dele não pode esconder o disco de destino.
 
 **Versão exata do macOS (ex.: Sequoia 15.8.3):** o recovery da Apple instala a versão mais recente que ela entrega. Num macOS que já roda, `bash mac/fzmac-sequoia.command 15.8.3` confere se a Apple oferece a versão, baixa o instalador completo (`softwareupdate --fetch-full-installer`), formata só a partição que você digitar (APFS, nome `Apple`) e abre o instalador; a escolha do disco e a licença da Apple ficam com você, na janela do instalador.
 
@@ -195,6 +195,16 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 
 ---
 
+## Framework de Desenvolvimento
+
+- **Um ramo por versão de release**: `release/vN.NN`, criado a partir da tag e guardado como histórico, versionamento e backup. A `main` só muda por pull request.
+- **Testes que rodam o instalador de verdade**: o `tests/opcao6.sh` conduz a opção 6 num disco de imagem com um firmware de teste (13 casos, 69 verificações) e não toca em disco real; o planejador é conferido em seis perfis de hardware.
+- **CI em todo pull request**: shell (`bash -n`, `shellcheck`), Python 3.9, 3.12 e 3.13, opção 6 em FAT32 com a tabela escrita pelo `sgdisk` e pelo `sfdisk`, e o pacote da release.
+- **Release por tag**: enviar `vN.NN` testa, empacota e publica, com as notas tiradas do [`CHANGELOG.md`](CHANGELOG.md).
+- **Documentação como parte da mudança**: um `README.md` em cada pasta, o aviso de licença em cada arquivo e o [`AGENTS.md`](AGENTS.md) com as regras para pessoas e agentes de IA que mexem no código.
+
+---
+
 ## Mapa do Repositório
 
 | Caminho | Conteúdo |
@@ -205,7 +215,7 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 | [`fzmac_video_exp.py`](fzmac_video_exp.py) | `make`, `arm`, `remove` do experimento de GPU isolado em `EFI/OCX` |
 | [`fzmac_issue.py`](fzmac_issue.py) | `pack`, `stages`, `warning`: pacote de diagnóstico e issue opcional já preenchida no GitHub (seriais mantidos por padrão, `--mask` para trocá-los) |
 | [`mac/`](mac/) | `fzmac-issue.command`, `fzmac-primeiro-boot.command` e `fzmac-sequoia.command` (versão exata do Sequoia numa partição), para rodar no macOS instalado (bash 3.2, sem Python nem internet) |
-| [`tests/opcao6.sh`](tests/opcao6.sh) | Teste da opção 6 num disco de imagem: partições novas, OpenCore na partição EFI existente, opção de boot do firmware (rodar como root; também roda no CI) |
+| [`tests/opcao6.sh`](tests/opcao6.sh) | Teste da opção 6 num disco de imagem: espaço livre ou partições existentes, `sgdisk` ou `sfdisk`, OpenCore na partição EFI existente, opção de boot do firmware (rodar como root; também roda no CI) |
 | [`tests/perfis/`](tests/perfis/) | Perfis de teste: `pop-real`, `walker02-real`, `pv01-real` e os sintéticos `papaimach-b360`, `ryzen-rx580`, `z390-rx580` |
 | [`tests/evidencias/pop-real/`](tests/evidencias/pop-real/) | Evidências do hardware real: 12 logs do OpenCore, tabelas ACPI, perfil, plano e `config.plist` usados |
 | [`tests/evidencias/`](tests/evidencias/) | Capturas do menu, do recovery, do Utilitário de Disco e das etapas da instalação |

@@ -5,6 +5,35 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.15] - 2026-12-19
+
+Option 6 works on any disk that already holds another system: the installer lists every place macOS can go, free space and partitions already created (even unformatted, as cfdisk leaves them), and the user picks by number. Answering Enter at each question builds the complete disk.
+
+### Added
+- Option 6 lists the destinations of the chosen disk: each free block of 1 GiB or more and each partition that is not in use, with its size, name and content. A partition made earlier in cfdisk or gparted and left unformatted is a destination; the EFI partition, reserved partitions (Microsoft reserved, BIOS boot, Windows recovery, swap, LVM, RAID, LUKS) and mounted partitions are listed apart and are never touched.
+- `MACOS` goes where the user picks. `CATREC` goes at the start of the same destination (Enter) or in another item of the list. A partition used whole keeps its number, limits and UUID; only its type and name change. A partition that receives both is split in its own space.
+- A partition with a file system is used only after the user types its path; its old signatures are erased.
+- When the disk has more than one EFI partition, the user picks the one that receives OpenCore.
+- The disk is picked by its number in the list or by its path.
+- The GPT is written by `sgdisk` when it works on this system, otherwise by `sfdisk` (util-linux). The installer tests `sgdisk` on an 8 MiB scratch disk before using it: the `sgdisk` 1.0.9 shipped with Deepin 25 (argument parsing broken with libpopt 1.19) and an `sgdisk` run inside another root (chroot) that exits with 0 without writing are caught, and `sfdisk` writes the table with no change to `PATH`. `FZ_GPT_TOOL=sgdisk|sfdisk` forces one of them. Options 1, 2 and 3 use the same choice.
+- `tests/opcao6.sh`: case G (the recommended path, `CATREC` + `MACOS` + OpenCore in the existing EFI partition) and cases H to M (an unformatted partition as `MACOS` with `CATREC` in free space, an unformatted partition split into `CATREC` + `MACOS`, the table written by `sfdisk`, a broken `sgdisk` detected, a GPT backup that does not appear, a partition with a file system). The system partition stays mounted during the test, as on a real machine. CI runs the test with `sgdisk` and again with `sfdisk`.
+
+### Changed
+- The copy of the GPT made before any change is checked: the file must exist where the installer runs, must not be empty and, restored on a scratch disk of the same size, must give the same partitions. Otherwise the installer stops before changing anything. The way back is shown at the end (`sgdisk --load-backup=FILE DISK` or `sfdisk --no-reread DISK < FILE`).
+- After writing, the installer checks that the partitions outside the plan are unchanged, that the new ones have the planned limits and type, and that the kernel sees them with the size in the table.
+- `CATREC` defaults to twice the size of the recovery plus 1 GiB kept for SystemRescue, never less than 1 GiB, in option 6 and in option 1.
+- Option 6, recommended path (Enter at each question): `CATREC` + `MACOS` with OpenCore in the EFI partition the disk already has; the disk then installs and starts macOS on its own. `MACOS` alone stays as the choice for those who already have the installer on another disk.
+- Option 6 shows how many entries of the GPT are in use (for example `2 of 128`): a GPT disk holds 128 partitions, and what limits new ones is the free space.
+- Before writing to an existing EFI partition, the installer copies the whole partition to the work folder and checks the copy against the original; when the work folder has no room for it, it stops before changing anything. An earlier `EFI/OC` is kept inside that copy.
+
+### Development framework
+- One branch per release version (`release/vN.NN`), created from the tag and kept as history, versioning and backup; `main` changes only through pull requests.
+- `tests/opcao6.sh` runs the real installer on a disk image with a test firmware: 13 cases, 69 checks, on FAT32 in CI. Any change to option 6 keeps it passing and adds a check for the new behavior.
+- Every folder has its `README.md`, every file carries the license notice, and each release updates the documentation, the changelog and the version number.
+
+### Planned
+- SystemRescue on `CATREC`, in the space reserved for it since this version.
+
 ## [1.14] - 2026-12-17
 
 Option 6 for the internal disk: macOS on a disk that already has a system and an EFI partition starts on its own, without another disk attached.

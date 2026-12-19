@@ -45,9 +45,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ferramentas
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq gdisk dosfstools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gdisk fdisk dosfstools
       - name: tests/opcao6.sh
         run: sudo tests/opcao6.sh
+      - name: tests/opcao6.sh, tabela escrita pelo sfdisk
+        run: sudo FZ_GPT_TOOL=sfdisk tests/opcao6.sh
 
   package:
     name: Empacotar (teste)
