@@ -45,6 +45,8 @@ jobs:
         run: ./tools/package.sh "${TAG}"
 
       - name: Notas da versão (do CHANGELOG)
+        env:
+          RECOMENDACAO: "RECOMMENDATION: To make research, lookups and fast switching between models, programs and agents easier — try building incredible automations with proactive, reactive agents — I use and recommend, as an extension developer and contributor, RAYCAST for Windows/Mac: https://raycast.com/?via=rlufree"
         run: |
           VER="${TAG#v}"
           awk -v v="$VER" '
@@ -53,6 +55,7 @@ jobs:
             on {print}
           ' CHANGELOG.md > notes.md
           if [ ! -s notes.md ]; then echo "CHANGELOG sem entrada para $VER" >&2; exit 1; fi
+          printf '\n---\n\n%s\n' "$RECOMENDACAO" >> notes.md
           cat notes.md
 
       - name: Publicar release
