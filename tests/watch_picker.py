@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
-"""Espera a VM de teste mostrar o menu de texto do OpenCore (ou mudar de estado).
+"""Waits for the test VM to show the OpenCore text menu (or to change state).
 
-Uso: VM_LOCAL=1 VM_DIR=... watch_picker.py ARQUIVO.png MAX_SEGUNDOS
-Sai com a classificação da tela: menu, apple, grafico, preto ou tempo esgotado.
+Usage: VM_LOCAL=1 VM_DIR=... watch_picker.py FILE.png MAX_SECONDS
+Prints what is on the screen: menu, apple, graphical, black or timeout.
 """
 import importlib.util
 import os
@@ -43,12 +43,12 @@ def classify(data):
     center = lit(*box(900, 480, 1020, 600))
     whole = lit(*box(0, 200, 1920, 1000))
     if whole > 0.2:
-        return "grafico"
+        return "graphical"
     if center > 0.05:
         return "apple"
     if corner > 0.02:
         return "menu"
-    return "preto"
+    return "black"
 
 
 def main():
@@ -62,15 +62,15 @@ def main():
             vm.shot(path)
             data = vm.read_file("/tmp/fzmac-shot.ppm")
         except Exception as error:
-            print("erro:", error, flush=True)
+            print("error:", error, flush=True)
             time.sleep(30)
             continue
         state = classify(data)
-        if state in ("menu", "grafico"):
-            print("ESTADO %s em %ds" % (state, time.time() - start))
+        if state in ("menu", "graphical"):
+            print("STATE %s after %ds" % (state, time.time() - start))
             return
         time.sleep(30)
-    print("TEMPO ESGOTADO, ultimo estado: %s" % state)
+    print("TIMEOUT, last state: %s" % state)
 
 
 if __name__ == "__main__":

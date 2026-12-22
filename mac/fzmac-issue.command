@@ -1,10 +1,10 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
-# fzmac-issue.command: monta o pacote de diagnóstico no macOS e abre a issue já preenchida.
-# Uso (no Terminal do macOS):   bash /Volumes/CATREC/fzmac/fzmac-issue.command
-# O fzmacinstall copia este arquivo para a pasta fzmac da partição CATREC, que o macOS monta sozinho.
-# Opcional. Nada é enviado sozinho: o script cria um .zip na Mesa e abre o navegador; quem anexa e envia é você.
-# Roda com o bash 3.2 do macOS (sem mapfile, sem vetores associativos). Não precisa de Python nem de internet.
+# fzmac-issue.command: builds the diagnostic package on macOS and opens the pre-filled issue.
+# Usage (in the macOS Terminal):   bash /Volumes/CATREC/fzmac/fzmac-issue.command
+# fzmacinstall copies this file to the fzmac folder of the CATREC partition, which macOS mounts by itself.
+# Optional. Nothing is sent by itself: the script creates a .zip on the Desktop and opens the browser; you attach and send it.
+# Runs with the bash 3.2 of macOS (no mapfile, no associative arrays). Needs neither Python nor internet.
 
 REPO="${FZ_ISSUE_REPO:-RLuf/fzmacinstall}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -22,46 +22,46 @@ cleanup() {
 }
 trap cleanup EXIT
 
-say "== fzmacinstall: pacote para abrir uma issue (opcional) =="
+say "== fzmacinstall: package to open an issue (optional) =="
 say
-say "O pacote ajuda o projeto a entender o que aconteceu nesta máquina. Ele leva:"
-say "  - os registros do OpenCore e os relatórios de panic gravados na partição EFI;"
-say "  - o config.plist do OpenCore e o relatório do gerador;"
-say "  - a lista de hardware, de kexts carregados e os panics guardados pelo macOS."
+say "The package helps the project understand what happened on this machine. It carries:"
+say "  - the OpenCore logs and the panic reports written to the EFI partition;"
+say "  - the OpenCore config.plist and the generator report;"
+say "  - the list of hardware and loaded kexts, and the panics kept by macOS."
 say
-say "ATENÇÃO, leia antes de escolher:"
-say "  Esses arquivos contêm NÚMEROS DE SÉRIE: o serial, o MLB, o UUID e o ROM gerados para o macOS,"
-say "  endereços MAC das placas de rede e a identificação que o fabricante gravou na BIOS."
-say "  O projeto pede que eles fiquem, porque ajudam na análise."
-say "  A issue no GitHub é PÚBLICA: qualquer pessoa com o link baixa o que você anexar."
+say "ATTENTION, read before choosing:"
+say "  These files contain SERIAL NUMBERS: the serial, MLB, UUID and ROM generated for macOS,"
+say "  MAC addresses of the network cards and the identification that the manufacturer wrote in the BIOS."
+say "  The project asks you to keep them, because they help the analysis."
+say "  The GitHub issue is PUBLIC: anyone with the link can download what you attach."
 say
-say "  1) Manter os números de série (padrão; é o que o projeto pede)"
-say "  2) Trocar os números de série por marcas (o pacote fica menos útil, mas pode ser publicado sem receio)"
-say "  0) Sair sem criar nada"
-CHOICE="$(ask 'Opção [1]:' 1)"
+say "  1) Keep the serial numbers (default; it is what the project asks for)"
+say "  2) Replace the serial numbers with marks (the package is less useful, but can be published without worry)"
+say "  0) Leave without creating anything"
+CHOICE="$(ask 'Option [1]:' 1)"
 case "$CHOICE" in
-    0) say "Nada foi criado."; exit 0 ;;
+    0) say "Nothing was created."; exit 0 ;;
     2) MASK=1 ;;
     *) MASK=0 ;;
 esac
 say
-say "Onde o problema aparece?"
-say "  1) O menu do OpenCore não aparece ou vem vazio"
-say "  2) Para depois de escolher a entrada (tela parada, sem chegar ao instalador ou ao sistema)"
-say "  3) Kernel panic ou reinício sozinho"
-say "  4) O macOS abre, mas algo não funciona (vídeo, som, rede, Wi-Fi, Bluetooth, trackpad, USB)"
-say "  5) Outro"
-case "$(ask 'Opção [4]:' 4)" in
-    1) STAGE="menu do OpenCore não aparece ou vem vazio" ;;
-    2) STAGE="para depois de escolher a entrada no OpenCore" ;;
-    3) STAGE="kernel panic ou reinício sozinho" ;;
-    5) STAGE="outro" ;;
-    *) STAGE="macOS abre, mas algo não funciona" ;;
+say "Where does the problem appear?"
+say "  1) The OpenCore menu does not appear or is empty"
+say "  2) Stops after choosing the entry (frozen screen, without reaching the installer or the system)"
+say "  3) Kernel panic or reboot by itself"
+say "  4) macOS opens, but something does not work (video, sound, network, Wi-Fi, Bluetooth, trackpad, USB)"
+say "  5) Other"
+case "$(ask 'Option [4]:' 4)" in
+    1) STAGE="OpenCore menu does not appear or is empty" ;;
+    2) STAGE="stops after choosing the entry in OpenCore" ;;
+    3) STAGE="kernel panic or reboot by itself" ;;
+    5) STAGE="other" ;;
+    *) STAGE="macOS opens, but something does not work" ;;
 esac
-NOTE="$(ask 'Descreva em uma linha o que acontece (Enter para pular):' '')"
+NOTE="$(ask 'Describe in one line what happens (Enter to skip):' '')"
 
-# ---------------------------------------------------------------- partição EFI do disco de boot
-root_disk() {   # disco físico que contém o volume raiz (APFS: pelo Physical Store)
+# ---------------------------------------------------------------- EFI partition of the boot disk
+root_disk() {   # physical disk that contains the root volume (APFS: through the Physical Store)
     local store
     store="$(diskutil info / 2>/dev/null | awk -F': *' '/APFS Physical Store/{print $2; exit}')"
     [ -z "$store" ] && store="$(diskutil info / 2>/dev/null | awk -F': *' '/Part of Whole/{print $2; exit}')"
@@ -74,34 +74,34 @@ if [ -n "$DISK" ]; then
     ESP="$(diskutil info "$ESP_DEV" 2>/dev/null | awk -F': *' '/Mount Point/{print $2; exit}')"
     if [ -z "$ESP" ]; then
         say
-        say "Para ler os registros do OpenCore é preciso montar a partição EFI ($ESP_DEV). O macOS vai pedir a sua senha."
+        say "To read the OpenCore logs, the EFI partition ($ESP_DEV) must be mounted. macOS will ask for your password."
         if sudo diskutil mount "$ESP_DEV" >/dev/null 2>&1; then
             ESP="$(diskutil info "$ESP_DEV" 2>/dev/null | awk -F': *' '/Mount Point/{print $2; exit}')"
             MOUNTED_ESP="$ESP_DEV"
         else
-            say "Não consegui montar a partição EFI. O pacote segue sem os registros do OpenCore."
+            say "Could not mount the EFI partition. The package goes on without the OpenCore logs."
         fi
     fi
 fi
 
-# ---------------------------------------------------------------- coleta
-mkdir -p "$WORK/pkg/opencore" "$WORK/pkg/macos" "$WORK/pkg/gerador"
+# ---------------------------------------------------------------- collection
+mkdir -p "$WORK/pkg/opencore" "$WORK/pkg/macos" "$WORK/pkg/generator"
 if [ -n "$ESP" ] && [ -d "$ESP/EFI/OC" ]; then
-    # os 12 registros mais novos bastam e mantêm o pacote pequeno
+    # the 12 newest logs are enough and keep the package small
     ls -t "$ESP"/opencore-*.txt 2>/dev/null | head -12 | while read -r f; do cp "$f" "$WORK/pkg/opencore/"; done
     cp "$ESP"/panic-*.txt "$WORK/pkg/opencore/" 2>/dev/null
     cp "$ESP/EFI/OC/config.plist" "$WORK/pkg/opencore/" 2>/dev/null
     [ -d "$ESP/SysReport" ] && cp -R "$ESP/SysReport" "$WORK/pkg/opencore/SysReport"
-    ( cd "$ESP" && find EFI -type f -exec ls -l {} \; ) > "$WORK/pkg/opencore/arvore-da-EFI.txt" 2>/dev/null
+    ( cd "$ESP" && find EFI -type f -exec ls -l {} \; ) > "$WORK/pkg/opencore/EFI-tree.txt" 2>/dev/null
 fi
-cp "$HERE"/fzmac-relatorio.json "$WORK/pkg/gerador/" 2>/dev/null
-cp "$HERE"/../LEIA-ME.txt "$WORK/pkg/gerador/" 2>/dev/null
+cp "$HERE"/fzmac-report.json "$WORK/pkg/generator/" 2>/dev/null
+cp "$HERE"/../README.txt "$WORK/pkg/generator/" 2>/dev/null
 
 M="$WORK/pkg/macos"
 sw_vers > "$M/sw_vers.txt" 2>&1
 uname -a > "$M/uname.txt" 2>&1
 sysctl -n machdep.cpu.brand_string hw.model hw.memsize > "$M/sysctl.txt" 2>&1
-kextstat 2>/dev/null | grep -v com.apple > "$M/kexts-de-terceiros.txt"
+kextstat 2>/dev/null | grep -v com.apple > "$M/third-party-kexts.txt"
 kextstat > "$M/kextstat.txt" 2>&1
 nvram -p > "$M/nvram.txt" 2>&1
 diskutil list > "$M/diskutil-list.txt" 2>&1
@@ -113,7 +113,7 @@ ls -t /Library/Logs/DiagnosticReports/*.panic /Library/Logs/DiagnosticReports/Ke
     | while read -r f; do cp "$f" "$M/"; done
 ls /Library/Extensions > "$M/Library-Extensions.txt" 2>&1
 
-# ---------------------------------------------------------------- números de série (só se o usuário pediu)
+# ---------------------------------------------------------------- serial numbers (only if the user asked)
 if [ "$MASK" = 1 ]; then
     CFG="$WORK/pkg/opencore/config.plist"
     SERIAL=""; MLB=""; UUID=""
@@ -125,32 +125,32 @@ if [ "$MASK" = 1 ]; then
     fi
     HW_SERIAL="$(ioreg -c IOPlatformExpertDevice -d 2 2>/dev/null | awk -F'"' '/IOPlatformSerialNumber/{print $4; exit}')"
     HW_UUID="$(ioreg -c IOPlatformExpertDevice -d 2 2>/dev/null | awk -F'"' '/IOPlatformUUID/{print $4; exit}')"
-    rm -rf "$WORK/pkg/opencore/SysReport/SMBIOS"   # tabelas binárias com a identificação gravada pelo fabricante
+    rm -rf "$WORK/pkg/opencore/SysReport/SMBIOS"   # binary tables with the identification written by the manufacturer
     find "$WORK/pkg" -type f \( -name '*.txt' -o -name '*.plist' -o -name '*.json' -o -name '*.panic' \) | while read -r f; do
         for value in "$SERIAL" "$MLB" "$UUID" "$HW_SERIAL" "$HW_UUID"; do
-            [ ${#value} -ge 8 ] && LC_ALL=C sed -i '' "s/$value/<removido>/g" "$f" 2>/dev/null
+            [ ${#value} -ge 8 ] && LC_ALL=C sed -i '' "s/$value/<removed>/g" "$f" 2>/dev/null
         done
-        # endereços MAC e o ROM (aa:bb:cc:dd:ee:ff): ficam só os 3 primeiros bytes, que identificam o fabricante
+        # MAC addresses and the ROM (aa:bb:cc:dd:ee:ff): only the first 3 bytes stay, which identify the manufacturer
         LC_ALL=C sed -i '' -E 's/(([0-9A-Fa-f]{2}:){3})([0-9A-Fa-f]{2}:){2}[0-9A-Fa-f]{2}/\1xx:xx:xx/g' "$f" 2>/dev/null
     done
-    say "Números de série trocados por marcas."
+    say "Serial numbers replaced with marks."
 fi
 
 {
-    say "fzmacinstall: pacote de diagnóstico criado no macOS em $STAMP"
-    say "Onde o problema aparece: $STAGE"
-    say "Descrição: ${NOTE:-(não informada)}"
-    say "Números de série: $([ "$MASK" = 1 ] && echo 'trocados por marcas a pedido do usuário' || echo 'mantidos')"
+    say "fzmacinstall: diagnostic package created on macOS at $STAMP"
+    say "Where the problem appears: $STAGE"
+    say "Description: ${NOTE:-(not given)}"
+    say "Serial numbers: $([ "$MASK" = 1 ] && echo "replaced with marks at the user's request" || echo 'kept')"
     say "macOS: $(sw_vers -productVersion 2>/dev/null) ($(sw_vers -buildVersion 2>/dev/null))"
-    say "Modelo informado ao macOS: $(sysctl -n hw.model 2>/dev/null)"
+    say "Model reported to macOS: $(sysctl -n hw.model 2>/dev/null)"
     say "CPU: $(sysctl -n machdep.cpu.brand_string 2>/dev/null)"
-} > "$WORK/pkg/RESUMO.txt"
+} > "$WORK/pkg/SUMMARY.txt"
 
-( cd "$WORK/pkg" && zip -q -r "$ZIP" . ) || { say "Não consegui criar $ZIP."; exit 1; }
+( cd "$WORK/pkg" && zip -q -r "$ZIP" . ) || { say "Could not create $ZIP."; exit 1; }
 SIZE_KB=$(( $(stat -f %z "$ZIP") / 1024 ))
 
-# ---------------------------------------------------------------- link da issue já preenchida
-urlencode() {   # bytes fora de [A-Za-z0-9._~-] viram %XX
+# ---------------------------------------------------------------- link to the pre-filled issue
+urlencode() {   # bytes outside [A-Za-z0-9._~-] become %XX
     local LC_ALL=C s="$1" out="" c i
     for (( i = 0; i < ${#s}; i++ )); do
         c="${s:i:1}"
@@ -163,29 +163,29 @@ urlencode() {   # bytes fora de [A-Za-z0-9._~-] viram %XX
     printf '%s' "$out"
 }
 TITLE="[$(sysctl -n hw.model 2>/dev/null)] $STAGE"
-BODY="**Onde o problema aparece:** $STAGE
-**O que acontece:** ${NOTE:-(descreva aqui)}
+BODY="**Where the problem appears:** $STAGE
+**What happens:** ${NOTE:-(describe it here)}
 
 **macOS:** $(sw_vers -productVersion 2>/dev/null) ($(sw_vers -buildVersion 2>/dev/null))
 **CPU:** $(sysctl -n machdep.cpu.brand_string 2>/dev/null)
-**Kexts de terceiros carregados:** $(wc -l < "$M/kexts-de-terceiros.txt" | tr -d ' ')
-**Números de série no pacote:** $([ "$MASK" = 1 ] && echo 'trocados por marcas' || echo 'mantidos')
+**Third-party kexts loaded:** $(wc -l < "$M/third-party-kexts.txt" | tr -d ' ')
+**Serial numbers in the package:** $([ "$MASK" = 1 ] && echo 'replaced with marks' || echo 'kept')
 
-**Anexo:** arraste para esta caixa o arquivo \`$(basename "$ZIP")\` que está na Mesa.
+**Attachment:** drag the file \`$(basename "$ZIP")\`, which is on the Desktop, into this box.
 
-_Aberta pelo fzmac-issue.command._"
+_Opened by fzmac-issue.command._"
 URL="https://github.com/$REPO/issues/new?title=$(urlencode "$TITLE")&body=$(urlencode "$BODY")"
 
 say
-say "Pronto: $ZIP ($SIZE_KB KB)"
-[ "$SIZE_KB" -gt 25000 ] && say "AVISO: o GitHub aceita anexos de até 25 MB. Apague do .zip o que for maior (ioreg.txt costuma ser o maior)."
+say "Done: $ZIP ($SIZE_KB KB)"
+[ "$SIZE_KB" -gt 25000 ] && say "WARNING: GitHub accepts attachments up to 25 MB. Delete the larger files from the .zip (ioreg.txt is usually the largest)."
 say
-say "Agora:"
-say "  1. O navegador vai abrir a issue já preenchida (é preciso ter conta no GitHub)."
-say "  2. Arraste o arquivo .zip da Mesa para a caixa de texto da issue."
-say "  3. Confira o texto e clique em 'Submit new issue'. Se não quiser enviar, feche a página e apague o .zip."
+say "Now:"
+say "  1. The browser will open the pre-filled issue (you need a GitHub account)."
+say "  2. Drag the .zip file from the Desktop into the text box of the issue."
+say "  3. Check the text and click 'Submit new issue'. If you do not want to send it, close the page and delete the .zip."
 say
-say "Se o navegador não abrir, copie este endereço:"
+say "If the browser does not open, copy this address:"
 say "$URL"
 open "$URL" 2>/dev/null
 open -R "$ZIP" 2>/dev/null

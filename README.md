@@ -14,7 +14,7 @@
 
 🌐 **English** · [Português (Brasil)](README.pt-BR.md)
 
-<!-- Drop hero screenshot / GIF here before launch, e.g. ![fzmacinstall OpenCore picker](tests/evidencias/01-picker.png) -->
+<!-- Drop hero screenshot / GIF here before launch, e.g. ![fzmacinstall OpenCore picker](tests/evidence/01-picker.png) -->
 
 </div>
 
@@ -34,8 +34,8 @@ The rules follow the [Dortania OpenCore Install Guide](https://dortania.github.i
 |---|---|
 | **Real hardware baseline (Nov 13, 2026)** | Lenovo IdeaPad 1 `82X5`, Ryzen 5 7520U, Radeon 610M: **macOS Catalina 10.15.7** installed and running from a USB SSD with framebuffer video, audio, microphone, USB Ethernet, iCloud and Apple ID |
 | **Real Intel build (Nov 27, 2026)** | `walker02-real.json` (i3-9100F, H310) for Catalina: **OpenCore 1.0.8**, **5 kexts**, **4 SSDTs**, internal validation clean, `ocvalidate`: **`No issues found`**, `fzmac_hw.py validate`: no problems |
-| **Planner coverage** | `fzmac_hw.py plan` returns `0` on **all 6 profiles** in [`tests/perfis/`](tests/perfis/) |
-| **Boot diagnostics** | `fzmac_bootdiag.py logs` read the **12 real OpenCore logs** in [`tests/evidencias/pop-real/`](tests/evidencias/pop-real/) |
+| **Planner coverage** | `fzmac_hw.py plan` returns `0` on **all 6 profiles** in [`tests/profiles/`](tests/profiles/) |
+| **Boot diagnostics** | `fzmac_bootdiag.py logs` read the **12 real OpenCore logs** in [`tests/evidence/pop-real/`](tests/evidence/pop-real/) |
 | **Isolated GPU experiment** | `fzmac_video_exp.py make` created an isolated `EFI/OCX` instance |
 | **Static checks** | `bash -n` (installer and `mac/*.command`), `py_compile` of the 4 Python tools and `shellcheck -S warning`: pass |
 
@@ -50,8 +50,8 @@ The rules follow the [Dortania OpenCore Install Guide](https://dortania.github.i
 | Per-component plan with no hard hardware rejection (6 test profiles, incl. `pv01-real.json` with `--platform comet`) | ✅ | Offline |
 | EFI build + `fzmac_hw.py validate` + `ocvalidate` (OpenCore 1.0.8) | ✅ | Offline (`walker02-real.json`; `pop-real` profile with ACPI tables) |
 | Custom `SSDT-CPUR-FZ`, `SSDT-I2CSTA-FZ` and `SSDT-XOSI` generation from the target's ACPI tables | ✅ | Offline (`pop-real` build) |
-| Menu modes `etapas` and `manual`, `fzmac_issue.py pack`, `--identity-from` (serial/MLB/UUID/ROM kept) | ✅ | Offline (local tests, Nov 15) |
-| Option 6 on a disk image: free space, partitions made earlier (even unformatted) or split, table written by `sgdisk` or `sfdisk`, checked GPT backup, OpenCore written to the existing EFI partition, boot option at the end of the order (`tests/opcao6.sh`, 13 cases, 69 checks) | ✅ | CI (loop device, FAT32) |
+| Menu modes `staged` and `manual`, `fzmac_issue.py pack`, `--identity-from` (serial/MLB/UUID/ROM kept) | ✅ | Offline (local tests, Nov 15) |
+| Option 6 on a disk image: free space, partitions made earlier (even unformatted) or split, table written by `sgdisk` or `sfdisk`, checked GPT backup, OpenCore written to the existing EFI partition, boot option at the end of the order (`tests/option6.sh`, 14 cases, 77 checks) | ✅ | CI (loop device, FAT32) |
 
 | Also included |
 |---|
@@ -61,7 +61,9 @@ The rules follow the [Dortania OpenCore Install Guide](https://dortania.github.i
 | USB Wi-Fi / Bluetooth dongles |
 | Internal Realtek Wi-Fi (RTL8822CE/8822BE/8821CE, AirPort_RTW88 + legacy stack) and Realtek USB Bluetooth on macOS 14/15 |
 | Isolated Radeon 610M experiment in `EFI/OCX` |
-| `mac/fzmac-primeiro-boot.command` (time zone, Mac name, optional SSH) |
+| `mac/fzmac-ssh.command`: SSH on its own, `fzmacinstall sshd start` / `stop` / `status` on macOS |
+| `README.txt` at the root of `CATREC` (what the disk is and where to start) and in its `fzmac` folder (each file, when to use it and the command), with option 1, 2 or 6 |
+| `mac/fzmac-first-boot.command` (time zone, Mac name and SSH chosen once in the installer; on macOS it asks only for the administrator password) |
 
 > **macOS versions:** the installer offers High Sierra through Sequoia (board-IDs from OpenCorePkg 1.0.8 `recovery_urls.txt`), and states on screen that **Catalina is the only version tested end to end**.
 
@@ -71,7 +73,7 @@ The rules follow the [Dortania OpenCore Install Guide](https://dortania.github.i
 
 ### 1. Per-component decisions instead of a hard "UNSUPPORTED"
 
-Earlier versions could end with a single `INVIAVEL` (unsupported) verdict. That verdict was removed:
+Earlier versions could end with a single "unsupported" verdict. That verdict was removed:
 
 - `fzmac_hw.py plan` reports the situation **per component** (processor, video, second GPU, audio, wired network, Wi-Fi, keyboard, trackpad) and always returns `0`.
 - A **minimum profile** stays available, with the basic UEFI GOP framebuffer as an automatic safety net instead of a blocker (`--allow-fb-only` is kept only for compatibility).
@@ -83,7 +85,7 @@ Earlier versions could end with a single `INVIAVEL` (unsupported) verdict. That 
 
 Black screens should never trap the user:
 
-- `--video auto|driver|tentativa|basico` controls which video entries the OpenCore menu offers.
+- `--video auto|driver|try|basic` controls which video entries the OpenCore menu offers.
 - A **one-shot** menu entry runs the bundled `OpenShell.efi` with `setvar` to replace `boot-args` for the **next boot only**. On the following start OpenCore deletes and rewrites `boot-args` from `config.plist` (`NVRAM` `Delete`/`Add`), so the fallback to basic video needs no file editing and does not stick.
 - Risky GPU properties go to [`fzmac_video_exp.py`](fzmac_video_exp.py), which never touches the working configuration:
 
@@ -91,7 +93,7 @@ Black screens should never trap the user:
 fzmac_video_exp.py
  ├─ make    copies EFI/OC → EFI/OCX with the experiment's properties
  │          (--gpu-path, --device-id, --model, --rom → ATY,bin_image, --weg only inside the experiment)
- ├─ arm     adds the "EXPERIMENTO de video" entry: creates a firmware boot option to
+ ├─ arm     adds the "Video EXPERIMENT" entry: creates a firmware boot option to
  │          EFI\OCX\OpenCore.efi, sets BootNext (valid for ONE boot) and reboots
  │            └─ hang / black screen → power-cycle: firmware already cleared BootNext → back to EFI/OC
  └─ remove  deletes EFI/OCX and the menu entry
@@ -99,9 +101,9 @@ fzmac_video_exp.py
 
 ### 3. Staged OpenCore picker
 
-Switchable at any time with `./fzmacinstall.sh --menu DEVICE [etapas|manual]` or `fzmac_hw.py menu`:
+Switchable at any time with `./fzmacinstall.sh --menu DEVICE [staged|manual]` or `fzmac_hw.py menu`:
 
-- **`etapas` (staged, default on new disks):** `HideAuxiliary=True`, a 10 s timeout, and a `ScanPolicy` locked to the boot bus (`usb` by default, also `sata`/`nvme`) with `OC_SCAN_DEVICE_LOCK`, so the default entry cannot come from another disk. Holding `SPACE` stops the countdown and reveals every entry.
+- **`staged` (default on new disks):** `HideAuxiliary=True`, a 10 s timeout, and a `ScanPolicy` locked to the boot bus (`usb` by default, also `sata`/`nvme`) with `OC_SCAN_DEVICE_LOCK`, so the default entry cannot come from another disk. Holding `SPACE` stops the countdown and reveals every entry.
 - `EFI/BOOT/.contentVisibility` set to `Disabled` hides the duplicate `EFI` entry; `validate` rejects a staged menu without it, since OpenCore would otherwise chain-load itself.
 - **`manual`:** shows everything and waits, as in version 1.0.
 
@@ -120,7 +122,7 @@ With `sudo ./fzmacinstall.sh --collect` (or `--acpi-dir`), the target's `DSDT.am
 [`fzmac_bootdiag.py`](fzmac_bootdiag.py) separates a slow recovery read from a real hang:
 
 - `logs --oc DIR [--macos-log system.log]` classifies each OpenCore boot and looks for a relation with the kernel `slide`, matching `EXITBS:START` against the macOS `BOOT_TIME`.
-- `ajustar --config config.plist` changes `slide`, `ProvideMaxSlide`, `ForceExitBootServices`, Booter quirks or a UEFI driver; it only shows the diff unless `--gravar` is given.
+- `adjust --config config.plist` changes `slide`, `ProvideMaxSlide`, `ForceExitBootServices`, Booter quirks or a UEFI driver; it only shows the diff unless `--write` is given.
 - `build --max-slide 0-254` caps the slide range (`ProvideMaxSlide`); `--force-exit-bs` is meant only for logs that show `Boot failed - Aborted` right after `EXITBS:START`.
 - `--hfs apple` swaps `OpenHfsPlus.efi` for Apple's `HfsPlus.efi` from acidanthera's OcBinaryData, checked against a pinned SHA-256.
 
@@ -153,7 +155,7 @@ Target machine boots from the external disk
  └─ OpenCore picker  →  CATREC (Apple recovery)
      └─ Disk Utility: format the macOS partition as APFS
          └─ Reinstall macOS  →  later boots: pick the installed macOS volume
-             └─ optional: mac/fzmac-primeiro-boot.command · mac/fzmac-issue.command
+             └─ optional: mac/fzmac-first-boot.command · mac/fzmac-issue.command
 ```
 
 ---
@@ -183,7 +185,7 @@ After booting from the disk: in the OpenCore picker choose the recovery (`CATREC
 Other entry points:
 
 ```bash
-sudo ./fzmacinstall.sh --menu DEVICE [etapas|manual]   # show or switch the OpenCore menu of a prepared disk
+sudo ./fzmacinstall.sh --menu DEVICE [staged|manual]   # show or switch the OpenCore menu of a prepared disk
 sudo ./fzmacinstall.sh --check-target DEVICE           # only report whether DEVICE may be a target; writes nothing
 sudo ./fzmacinstall.sh --issue [DEVICE]                # optional diagnostic bundle + issue link (read-only)
 python3 fzmac_hw.py plan --profile target.json         # per-component report, no disk access
@@ -198,8 +200,8 @@ python3 fzmac_bootdiag.py logs --oc /path/to/EFI-root  # classify OpenCore boot 
 ## Development Framework
 
 - **One branch per release version**: `release/vN.NN`, created from the tag and kept as history, versioning and backup. `main` changes only through pull requests.
-- **Tests that run the real installer**: `tests/opcao6.sh` drives option 6 on a disk image with a test firmware (13 cases, 69 checks) and touches no real disk; the planner is checked against six hardware profiles.
-- **CI on every pull request**: shell (`bash -n`, `shellcheck`), Python 3.9, 3.12 and 3.13, option 6 on FAT32 with the table written by `sgdisk` and by `sfdisk`, and the release package.
+- **Tests that run the real installer**: `tests/option6.sh` drives option 6 on a disk image with a test firmware (14 cases, 77 checks) and touches no real disk; the planner is checked against six hardware profiles.
+- **CI on every pull request**: shell (`bash -n`, `shellcheck`), Python 3.9, 3.12 and 3.13, option 6 on FAT32 with the table written by `sgdisk` and by `sfdisk`, the release package, and the first-boot program on a real macOS 15 when it changes.
 - **Releases by tag**: pushing `vN.NN` tests, packages and publishes, with the notes taken from [`CHANGELOG.md`](CHANGELOG.md).
 - **Documentation as part of the change**: a `README.md` in every folder, the license notice in every file, and [`AGENTS.md`](AGENTS.md) with the rules for people and AI agents working on the code.
 
@@ -211,14 +213,15 @@ python3 fzmac_bootdiag.py logs --oc /path/to/EFI-root  # classify OpenCore boot 
 |---|---|
 | [`fzmacinstall.sh`](fzmacinstall.sh) | Interactive installer (root): disk safety checks, partitioning, writing with read-back, menu toggle, issue flow, VM boot test |
 | [`fzmac_hw.py`](fzmac_hw.py) | `collect` (v3), `plan`, `build`, `validate`, `menu`, `ai-review`; `--identity-from` |
-| [`fzmac_bootdiag.py`](fzmac_bootdiag.py) | `logs` and `ajustar` (`slide`, `ProvideMaxSlide`, `ForceExitBootServices`) |
+| [`fzmac_bootdiag.py`](fzmac_bootdiag.py) | `logs` and `adjust` (`slide`, `ProvideMaxSlide`, `ForceExitBootServices`) |
 | [`fzmac_video_exp.py`](fzmac_video_exp.py) | `make`, `arm`, `remove` for the isolated `EFI/OCX` GPU experiment |
 | [`fzmac_issue.py`](fzmac_issue.py) | `pack`, `stages`, `warning`: diagnostic bundle and optional prefilled GitHub issue (serials kept by default, `--mask` to replace them) |
-| [`mac/`](mac/) | `fzmac-issue.command`, `fzmac-primeiro-boot.command` and `fzmac-sequoia.command` (exact Sequoia version onto a partition), run inside the installed macOS (bash 3.2, no Python or internet needed) |
-| [`tests/opcao6.sh`](tests/opcao6.sh) | Test of option 6 on a disk image: free space or existing partitions, `sgdisk` or `sfdisk`, OpenCore in the existing EFI partition, firmware boot option (run as root; also runs in CI) |
-| [`tests/perfis/`](tests/perfis/) | Test profiles: `pop-real`, `walker02-real`, `pv01-real` and synthetic `papaimach-b360`, `ryzen-rx580`, `z390-rx580` |
-| [`tests/evidencias/pop-real/`](tests/evidencias/pop-real/) | Real-hardware evidence: 12 OpenCore logs, ACPI tables, profile, plan and `config.plist` used |
-| [`tests/evidencias/`](tests/evidencias/) | Screenshots of the picker, recovery, Disk Utility and install stages |
+| [`mac/`](mac/) | `README.txt` (what each program does; copied to the `fzmac` folder of `CATREC`), `fzmac-issue.command`, `fzmac-first-boot.command`, `fzmac-ssh.command` and `fzmac-sequoia.command` (exact Sequoia version onto a partition), run inside the installed macOS (bash 3.2, no Python or internet needed) |
+| [`tests/first-boot.sh`](tests/first-boot.sh) | Test of the first-boot program on a disposable macOS (GitHub Actions `macos-15`): SSH on and off, key login, time zone, name |
+| [`tests/option6.sh`](tests/option6.sh) | Test of option 6 on a disk image: free space or existing partitions, `sgdisk` or `sfdisk`, OpenCore in the existing EFI partition, firmware boot option (run as root; also runs in CI) |
+| [`tests/profiles/`](tests/profiles/) | Test profiles: `pop-real`, `walker02-real`, `pv01-real` and synthetic `papaimach-b360`, `ryzen-rx580`, `z390-rx580` |
+| [`tests/evidence/pop-real/`](tests/evidence/pop-real/) | Real-hardware evidence: 12 OpenCore logs, ACPI tables, profile, plan and `config.plist` used |
+| [`tests/evidence/`](tests/evidence/) | Screenshots of the picker, recovery, Disk Utility and install stages |
 | [`CHANGELOG.md`](CHANGELOG.md) | Changelog (Keep a Changelog format) |
 | [`AGENTS.md`](AGENTS.md) | Rules and test commands for AI agents working on the repository |
 | [`AUTHORS.md`](AUTHORS.md) | Authorship and copyright, and what a redistribution must keep |

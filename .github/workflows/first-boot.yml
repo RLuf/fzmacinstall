@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
+# Runs the first-boot program on a real macOS 15. Only when it changes: macOS minutes cost more.
+name: First boot (macOS 15)
+
+on:
+  pull_request:
+    paths: ['mac/fzmac-first-boot.command', 'mac/fzmac-ssh.command', 'tools/package-ssh.sh', 'tests/first-boot.sh', '.github/workflows/first-boot.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  first-boot:
+    name: SSH, time zone and name without questions
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: FZ_TEST_DISPOSABLE=1 bash tests/first-boot.sh

@@ -4,6 +4,7 @@
 | Item | What it is |
 |---|---|
 | `package.sh` | Builds the distribution package in `dist/`: `fzmacinstall-<version>.tar.gz` (installer, Python tools, the macOS utilities under `mac/`, the READMEs, the changelog, `LICENSE`, `AUTHORS.md` and `CREDITS.md`) and `SHA256SUMS`. |
+| `package-ssh.sh` | Makes `fzmac-ssh.zip`, only with `mac/fzmac-ssh.command` and its permission to run: `tools/package-ssh.sh OUTPUT_FOLDER`. |
 
 ## How to use
 

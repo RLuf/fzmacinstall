@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag da versão estável (vN.NN); o GitHub cria a tag no commit escolhido'
+        description: 'Tag of the stable version (vN.NN); GitHub creates the tag on the chosen commit'
         required: true
 
 permissions:
@@ -16,7 +16,7 @@ permissions:
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
-# dois disparos da mesma tag não publicam duas vezes
+# two runs of the same tag do not publish twice
 concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
@@ -27,26 +27,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Tag no formato vN.NN
-        run: echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]{2}$' || { echo "tag '$TAG' fora do formato vN.NN" >&2; exit 1; }
+      - name: Tag in the vN.NN format
+        run: echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]{2}$' || { echo "tag '$TAG' is not in the vN.NN format" >&2; exit 1; }
 
-      - name: Testes
+      - name: Tests
         run: |
-          bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command
+          bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-first-boot.command mac/fzmac-sequoia.command mac/fzmac-ssh.command
           python3 -W error -m py_compile fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_issue.py
-          for p in tests/perfis/*.json; do python3 fzmac_hw.py plan --profile "$p" >/dev/null; done
+          for p in tests/profiles/*.json; do python3 fzmac_hw.py plan --profile "$p" >/dev/null; done
 
-      - name: Versão do script confere com a tag
+      - name: Script version matches the tag
         run: |
           VER="${TAG#v}"
-          grep -qx "VERSION=$VER" fzmacinstall.sh || { echo "fzmacinstall.sh: VERSION diferente de $VER" >&2; exit 1; }
+          grep -qx "VERSION=$VER" fzmacinstall.sh || { echo "fzmacinstall.sh: VERSION is not $VER" >&2; exit 1; }
 
-      - name: Empacotar
+      - name: Package
         run: ./tools/package.sh "${TAG}"
 
-      - name: Notas da versão (do CHANGELOG)
+      - name: Release notes (from the CHANGELOG)
         env:
-          RECOMENDACAO: "RECOMMENDATION: To make research, lookups and fast switching between models, programs and agents easier — try building incredible automations with proactive, reactive agents — I use and recommend, as an extension developer and contributor, RAYCAST for Windows/Mac: https://raycast.com/?via=rlufree"
+          RECOMMENDATION: "RECOMMENDATION: To make research, lookups and fast switching between models, programs and agents easier — try building incredible automations with proactive, reactive agents — I use and recommend, as an extension developer and contributor, RAYCAST for Windows/Mac: https://raycast.com/?via=rlufree"
         run: |
           VER="${TAG#v}"
           awk -v v="$VER" '
@@ -54,11 +54,11 @@ jobs:
             on && /^## \[/ {exit}
             on {print}
           ' CHANGELOG.md > notes.md
-          if [ ! -s notes.md ]; then echo "CHANGELOG sem entrada para $VER" >&2; exit 1; fi
-          printf '\n---\n\n%s\n' "$RECOMENDACAO" >> notes.md
+          if [ ! -s notes.md ]; then echo "CHANGELOG has no entry for $VER" >&2; exit 1; fi
+          printf '\n---\n\n%s\n' "$RECOMMENDATION" >> notes.md
           cat notes.md
 
-      - name: Publicar release
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
-"""fzmac_hw.py: detecta o hardware e gera a pasta EFI nativa do OpenCore.
+"""fzmac_hw.py: detects the hardware and generates the native OpenCore EFI folder.
 
-Subcomandos:
-  collect [--acpi-dir DIR]        imprime o perfil JSON da máquina atual (com root e --acpi-dir, copia as tabelas ACPI)
-  plan  --profile P [--json F]    analisa o perfil e mostra a situação por componente (informa, nunca bloqueia)
+Subcommands:
+  collect [--acpi-dir DIR]        prints the JSON profile of this machine (as root and with --acpi-dir, copies the ACPI tables)
+  plan  --profile P [--json F]    analyzes the profile and shows the state of each component (informs, never blocks)
   build --profile P --os KEY --out DIR --cache DIR [--no-external-tools]
-  Opções de plan/build: --allow-fb-only  --platform CHAVE  --tether android  --i2c-hid  --i2c-mode polling|polling-gpio|auto
-                        --acpi-dir PASTA  --hide-nvme  --lang pt-BR:128  --xosi
-  Opções só de build:   --booter A|B|C  --amd-pat algrey|shaneee  --max-slide 0-254  --hfs open|apple
-                        --release-usb auto|on|off  --force-exit-bs  --video auto|driver|tentativa|basico
-                        --oc-debug  --iasl CAMINHO  --smbios MODELO  --boot-arg ARG (repetível)
-  validate --efi DIR --sample PLIST   confere a EFI gerada contra o Sample.plist
-  menu --efi DIR [--mode etapas|manual] [--bus usb] [--timeout N] [--label]   mostra ou ajusta o menu do OpenCore
-  ai-review --profile P           revisão opcional pelo Claude (precisa de SDK e credencial)
-Opção geral, antes do subcomando:  --identity-from CONFIG.plist   (build) mantém serial, MLB, UUID e ROM de uma EFI já em uso
+  Options of plan/build: --allow-fb-only  --platform KEY  --tether android  --i2c-hid  --i2c-mode polling|polling-gpio|auto
+                        --acpi-dir FOLDER  --hide-nvme  --lang pt-BR:128  --xosi
+  Options of build only:   --booter A|B|C  --amd-pat algrey|shaneee  --max-slide 0-254  --hfs open|apple
+                        --release-usb auto|on|off  --force-exit-bs  --video auto|driver|try|basic
+                        --oc-debug  --iasl PATH  --smbios MODEL  --boot-arg ARG (repeatable)
+  validate --efi DIR --sample PLIST   checks the generated EFI against Sample.plist
+  menu --efi DIR [--mode staged|manual] [--bus usb] [--timeout N] [--label]   shows or changes the OpenCore menu
+  ai-review --profile P           optional review by Claude (needs the SDK and a credential)
+General option, before the subcommand:  --identity-from CONFIG.plist   (build) keeps serial, MLB, UUID and ROM of an EFI already in use
 
-As regras seguem o OpenCore Install Guide da Dortania. Compatível com Python 3.7+.
+The rules follow Dortania's OpenCore Install Guide. Compatible with Python 3.7+.
 Author: Roger Luft (with Fabio)  |  License: GPL-2.0-only
 """
 import argparse
@@ -42,7 +42,7 @@ import zlib
 UA = {"User-Agent": "fzmacinstall"}
 LAPTOP_CHASSIS = {8, 9, 10, 11, 14, 30, 31, 32}
 
-# (chave, versão, nome, board-id, MLB): tabela do recovery_urls.txt do OpenCorePkg 1.0.8
+# (key, version, name, board-id, MLB): table from recovery_urls.txt of OpenCorePkg 1.0.8
 OS_TABLE = [
     ("highsierra", 10.13, "macOS 10.13 High Sierra", "Mac-7BA5B2D9E42DDD94", "00000000000J80300"),
     ("mojave", 10.14, "macOS 10.14 Mojave", "Mac-7BA5B2DFE22DDD8C", "00000000000KXPG00"),
@@ -58,38 +58,38 @@ COFFEE_FB = {"AAPL,ig-platform-id": bytes.fromhex("07009B3E"),
              "framebuffer-patch-enable": bytes.fromhex("01000000"),
              "framebuffer-stolenmem": bytes.fromhex("00003001")}
 
-# Plataformas Intel: SMBIOS desktop com iGPU, com dGPU, laptop; framebuffer; SSDTs; macOS mín/máx
+# Intel platforms: desktop SMBIOS with iGPU, with dGPU, laptop; framebuffer; SSDTs; min/max macOS
 INTEL = {
-    "ivy": dict(name="3ª geração (Ivy Bridge)", smbios="iMac13,1", smbios_dgpu="iMac13,2", laptop="MacBookPro10,1",
+    "ivy": dict(name="3rd generation (Ivy Bridge)", smbios="iMac13,1", smbios_dgpu="iMac13,2", laptop="MacBookPro10,1",
                 fb={"AAPL,ig-platform-id": bytes.fromhex("0A006601")}, headless="07006201",
                 lfb={"AAPL,ig-platform-id": bytes.fromhex("03006601")},
                 ssdt=["SSDT-EC-DESKTOP"], lssdt=["SSDT-EC-LAPTOP", "SSDT-PNLF"], cfg="AppleCpuPmCfgLock", min=10.13, max=10.15),
-    "haswell": dict(name="4ª geração (Haswell)", smbios="iMac14,4", smbios_dgpu="iMac15,1", laptop="MacBookPro11,1",
+    "haswell": dict(name="4th generation (Haswell)", smbios="iMac14,4", smbios_dgpu="iMac15,1", laptop="MacBookPro11,1",
                     fb={"AAPL,ig-platform-id": bytes.fromhex("0300220D")}, headless="04001204",
                     lfb={"AAPL,ig-platform-id": bytes.fromhex("0600260A"), "device-id": bytes.fromhex("12040000")},
                     ssdt=["SSDT-PLUG-DRTNIA", "SSDT-EC-DESKTOP"], lssdt=["SSDT-PLUG-DRTNIA", "SSDT-EC-LAPTOP", "SSDT-PNLF"],
                     cfg="AppleXcpmCfgLock", min=10.13, max=11.0),
-    "broadwell": dict(name="5ª geração (Broadwell)", smbios="iMac16,2", smbios_dgpu="iMac17,1", laptop="MacBookPro12,1",
+    "broadwell": dict(name="5th generation (Broadwell)", smbios="iMac16,2", smbios_dgpu="iMac17,1", laptop="MacBookPro12,1",
                       fb={"AAPL,ig-platform-id": bytes.fromhex("07002216")}, headless=None,
                       lfb={"AAPL,ig-platform-id": bytes.fromhex("06002616")},
                       ssdt=["SSDT-PLUG-DRTNIA", "SSDT-EC-DESKTOP"], lssdt=["SSDT-PLUG-DRTNIA", "SSDT-EC-LAPTOP", "SSDT-PNLF"],
                       cfg="AppleXcpmCfgLock", min=10.13, max=12.0),
-    "skylake": dict(name="6ª geração (Skylake)", smbios="iMac17,1", smbios_dgpu="iMac17,1", laptop="MacBookPro13,1",
+    "skylake": dict(name="6th generation (Skylake)", smbios="iMac17,1", smbios_dgpu="iMac17,1", laptop="MacBookPro13,1",
                     fb={"AAPL,ig-platform-id": bytes.fromhex("00001219")}, headless="01001219",
                     lfb={"AAPL,ig-platform-id": bytes.fromhex("00001619")},
                     ssdt=["SSDT-PLUG-DRTNIA", "SSDT-EC-USBX-DESKTOP"], lssdt=["SSDT-PLUG-DRTNIA", "SSDT-EC-USBX-LAPTOP", "SSDT-PNLF"],
                     cfg="AppleXcpmCfgLock", min=10.13, max=12.0),
-    "kaby": dict(name="7ª geração (Kaby Lake)", smbios="iMac18,1", smbios_dgpu="iMac18,3", laptop="MacBookPro14,1",
+    "kaby": dict(name="7th generation (Kaby Lake)", smbios="iMac18,1", smbios_dgpu="iMac18,3", laptop="MacBookPro14,1",
                  fb={"AAPL,ig-platform-id": bytes.fromhex("00001259")}, headless="03001259",
                  lfb={"AAPL,ig-platform-id": bytes.fromhex("00001B59")},
                  ssdt=["SSDT-PLUG-DRTNIA", "SSDT-EC-USBX-DESKTOP"], lssdt=["SSDT-PLUG-DRTNIA", "SSDT-EC-USBX-LAPTOP", "SSDT-PNLF"],
                  cfg="AppleXcpmCfgLock", min=10.13, max=13.0),
-    "coffee": dict(name="8ª/9ª geração (Coffee Lake)", smbios="iMac19,1", smbios_dgpu="iMac19,1", laptop="MacBookPro15,2",
+    "coffee": dict(name="8th/9th generation (Coffee Lake)", smbios="iMac19,1", smbios_dgpu="iMac19,1", laptop="MacBookPro15,2",
                    fb=COFFEE_FB, headless="0300913E",
                    lfb={"AAPL,ig-platform-id": bytes.fromhex("0900A53E")},
                    ssdt=["SSDT-PLUG-DRTNIA", "SSDT-EC-USBX-DESKTOP"], lssdt=["SSDT-PLUG-DRTNIA", "SSDT-EC-USBX-LAPTOP", "SSDT-PNLF"],
                    cfg="AppleXcpmCfgLock", min=10.14, max=15.0),
-    "comet": dict(name="10ª geração (Comet Lake)", smbios="iMac20,1", smbios_dgpu="iMac20,1", laptop="MacBookPro16,1",
+    "comet": dict(name="10th generation (Comet Lake)", smbios="iMac20,1", smbios_dgpu="iMac20,1", laptop="MacBookPro16,1",
                   fb=COFFEE_FB, headless="0300C89B",
                   lfb={"AAPL,ig-platform-id": bytes.fromhex("0900A53E")},
                   ssdt=["SSDT-PLUG-DRTNIA", "SSDT-EC-USBX-DESKTOP", "SSDT-AWAC"],
@@ -97,35 +97,35 @@ INTEL = {
                   cfg="AppleXcpmCfgLock", min=10.15, max=15.0),
 }
 
-# Gerações Intel que o guia da Dortania cobre (ou que a documentação do OpenCore cita) e que este gerador ainda não tem.
-# Modelo (família 6) -> (nome, onde está o que falta). Modelos: arch/x86/include/asm/intel-family.h do Linux 6.6.
-GUIA = "dortania.github.io/OpenCore-Install-Guide/"
+# Intel generations that the Dortania guide covers (or that the OpenCore documentation mentions) and that this generator does not have yet.
+# Model (family 6) -> (name, where the missing part is). Models: arch/x86/include/asm/intel-family.h of Linux 6.6.
+GUIDE = "dortania.github.io/OpenCore-Install-Guide/"
 INTEL_OTHER = {
-    15: ("Core 2 (Conroe/Merom)", GUIA + "config.plist/penryn"), 22: ("Core 2 (Merom-L)", GUIA + "config.plist/penryn"),
-    23: ("Core 2 (Penryn)", GUIA + "config.plist/penryn"),
-    30: ("1ª geração (Lynnfield/Clarksfield)", GUIA + "config.plist/clarkdale"),
-    37: ("1ª geração (Clarkdale/Arrandale)", GUIA + "config.plist/clarkdale e config-laptop.plist/arrandale"),
-    26: ("Nehalem (HEDT/servidor)", GUIA + "config-HEDT/nehalem"), 44: ("Westmere (HEDT/servidor)", GUIA + "config-HEDT/nehalem"),
-    46: ("Nehalem-EX", GUIA + "config-HEDT/nehalem"), 47: ("Westmere-EX", GUIA + "config-HEDT/nehalem"),
-    42: ("2ª geração (Sandy Bridge)", GUIA + "config.plist/sandy-bridge e config-laptop.plist/sandy-bridge"),
-    45: ("Sandy Bridge-E", GUIA + "config-HEDT/ivy-bridge-e"), 62: ("Ivy Bridge-E", GUIA + "config-HEDT/ivy-bridge-e"),
-    63: ("Haswell-E", GUIA + "config-HEDT/haswell-e"), 79: ("Broadwell-E", GUIA + "config-HEDT/broadwell-e"),
-    85: ("Skylake-X/W ou Cascade Lake-X", GUIA + "config-HEDT/skylake-x"),
-    125: ("10ª geração (Ice Lake)", GUIA + "config-laptop.plist/icelake"), 126: ("10ª geração (Ice Lake)", GUIA + "config-laptop.plist/icelake"),
-    167: ("11ª geração (Rocket Lake)", "sem página no guia; a documentação do OpenCore (Kernel/Emulate/Cpuid1Data) dá o CPUID de "
-          "Comet Lake para ela: 55060A00"),
-    151: ("12ª geração (Alder Lake)", "sem página no guia; a documentação do OpenCore (Kernel/Emulate/Cpuid1Data) dá o CPUID de "
-          "Comet Lake para ela: 55060A00"),
-    154: ("12ª geração (Alder Lake móvel)", "sem página no guia; a documentação do OpenCore cita o CPUID de Comet Lake para Alder Lake"),
-    140: ("11ª geração (Tiger Lake)", "sem página no guia e sem registro aqui"), 141: ("11ª geração (Tiger Lake)", "sem página no guia e sem registro aqui"),
-    183: ("13ª/14ª geração (Raptor Lake)", "sem página no guia e sem registro aqui"), 186: ("13ª geração (Raptor Lake móvel)", "sem página no guia e sem registro aqui"),
-    191: ("13ª/14ª geração (Raptor Lake)", "sem página no guia e sem registro aqui"),
+    15: ("Core 2 (Conroe/Merom)", GUIDE + "config.plist/penryn"), 22: ("Core 2 (Merom-L)", GUIDE + "config.plist/penryn"),
+    23: ("Core 2 (Penryn)", GUIDE + "config.plist/penryn"),
+    30: ("1st generation (Lynnfield/Clarksfield)", GUIDE + "config.plist/clarkdale"),
+    37: ("1st generation (Clarkdale/Arrandale)", GUIDE + "config.plist/clarkdale and config-laptop.plist/arrandale"),
+    26: ("Nehalem (HEDT/server)", GUIDE + "config-HEDT/nehalem"), 44: ("Westmere (HEDT/server)", GUIDE + "config-HEDT/nehalem"),
+    46: ("Nehalem-EX", GUIDE + "config-HEDT/nehalem"), 47: ("Westmere-EX", GUIDE + "config-HEDT/nehalem"),
+    42: ("2nd generation (Sandy Bridge)", GUIDE + "config.plist/sandy-bridge and config-laptop.plist/sandy-bridge"),
+    45: ("Sandy Bridge-E", GUIDE + "config-HEDT/ivy-bridge-e"), 62: ("Ivy Bridge-E", GUIDE + "config-HEDT/ivy-bridge-e"),
+    63: ("Haswell-E", GUIDE + "config-HEDT/haswell-e"), 79: ("Broadwell-E", GUIDE + "config-HEDT/broadwell-e"),
+    85: ("Skylake-X/W or Cascade Lake-X", GUIDE + "config-HEDT/skylake-x"),
+    125: ("10th generation (Ice Lake)", GUIDE + "config-laptop.plist/icelake"), 126: ("10th generation (Ice Lake)", GUIDE + "config-laptop.plist/icelake"),
+    167: ("11th generation (Rocket Lake)", "no page in the guide; the OpenCore documentation (Kernel/Emulate/Cpuid1Data) gives the "
+          "Comet Lake CPUID for it: 55060A00"),
+    151: ("12th generation (Alder Lake)", "no page in the guide; the OpenCore documentation (Kernel/Emulate/Cpuid1Data) gives the "
+          "Comet Lake CPUID for it: 55060A00"),
+    154: ("12th generation (mobile Alder Lake)", "no page in the guide; the OpenCore documentation mentions the Comet Lake CPUID for Alder Lake"),
+    140: ("11th generation (Tiger Lake)", "no page in the guide and no record here"), 141: ("11th generation (Tiger Lake)", "no page in the guide and no record here"),
+    183: ("13th/14th generation (Raptor Lake)", "no page in the guide and no record here"), 186: ("13th generation (mobile Raptor Lake)", "no page in the guide and no record here"),
+    191: ("13th/14th generation (Raptor Lake)", "no page in the guide and no record here"),
 }
 
-# Chipsets 300 (menos Z370) pedem AWAC e PMC
+# 300-series chipsets (except Z370) need AWAC and PMC
 PCH300 = {"a303": "H310", "a304": "H370", "a305": "Z390", "a306": "Q370", "a308": "B360", "a2cc": "B365"}
 
-AMD_DGPU = {  # device: (nome, macOS mínimo, navi)
+AMD_DGPU = {  # device: (name, minimum macOS, navi)
     "67df": ("Polaris RX 470/480/570/580", 10.13, False), "67ef": ("Polaris RX 460/560", 10.13, False),
     "67ff": ("Polaris RX 550/560", 10.13, False),
     "687f": ("Vega 56/64", 10.13, False), "66af": ("Radeon VII", 10.14, False),
@@ -133,10 +133,10 @@ AMD_DGPU = {  # device: (nome, macOS mínimo, navi)
     "73bf": ("Navi RX 6800/6900", 11.0, True), "73ff": ("Navi RX 6600", 12.0, True),
 }
 AMD_VEGA_APU = {"15d8", "15dd", "1636", "1638", "164c", "15e7"}
-AMD_RDNA_APU = {"1506", "1681", "15bf", "164e", "1900", "1901", "150e"}  # Mendocino, Rembrandt, Phoenix, Raphael e afins
+AMD_RDNA_APU = {"1506", "1681", "15bf", "164e", "1900", "1901", "150e"}  # Mendocino, Rembrandt, Phoenix, Raphael and similar
 
-# Ethernet com kext: IDs lidos do IOPCIMatch do Info.plist de cada kext (releases conferidas em 13/11/2026: IntelMausi 1.0.8,
-# RealtekRTL8111 3.0.0, LucyRTL8125Ethernet 1.2.4, AtherosE2200Ethernet 2.4.0). O build confere de novo contra o kext baixado.
+# Ethernet with a kext: IDs read from the IOPCIMatch of each kext's Info.plist (releases checked on 2026-11-13: IntelMausi 1.0.8,
+# RealtekRTL8111 3.0.0, LucyRTL8125Ethernet 1.2.4, AtherosE2200Ethernet 2.4.0). The build checks again against the downloaded kext.
 ETH_KEXTS = {
     "IntelMausi": ("8086:0d4c 8086:0d4d 8086:0d4e 8086:0d4f 8086:0d53 8086:0d55 8086:10ea 8086:10eb 8086:10ef "
                    "8086:10f0 8086:1502 8086:1503 8086:153a 8086:153b 8086:1559 8086:155a 8086:156f 8086:1570 "
@@ -149,54 +149,54 @@ ETH_KEXTS = {
     "AtherosE2200Ethernet": "1969:1090 1969:1091 1969:10a0 1969:10a1 1969:e091 1969:e0a1 1969:e0b1".split(),
 }
 
-# Tabela aberta: o que se sabe por ID de rede. Linha = (classe PCI, IDs "vvvv:dddd" ou "vvvv:*", situação, texto, fonte).
-# ID que não está aqui sai como "ainda sem registro": nada bloqueia, e a rede do perfil mínimo é um adaptador USB.
-# Para acrescentar um ID sem mexer no código: arquivo fzmac_ids.json ao lado deste, no mesmo formato (lista de listas).
-FONTES = {"ktext": "https://dortania.github.io/OpenCore-Install-Guide/ktext.html",
+# Open table: what is known per network ID. Row = (PCI class, IDs "vvvv:dddd" or "vvvv:*", state, text, source).
+# An ID that is not here comes out as "no record yet": nothing blocks, and the network of the minimum profile is a USB adapter.
+# To add an ID without touching the code: file fzmac_ids.json next to this one, in the same format (list of lists).
+SOURCES = {"ktext": "https://dortania.github.io/OpenCore-Install-Guide/ktext.html",
           "wifi": "https://dortania.github.io/Wireless-Buyers-Guide/unsupported.html",
           "wifi-kext": "https://dortania.github.io/Wireless-Buyers-Guide/Kext.html",
-          "feixiao": "https://github.com/thegwchr/Feixiao (Info.plist da v1.0.2) e https://github.com/xnoah222/Airport_RTW88",
+          "feixiao": "https://github.com/thegwchr/Feixiao (Info.plist of v1.0.2) and https://github.com/xnoah222/Airport_RTW88",
           "rtw88": "https://github.com/xnoah222/Realtek-AirPort-Family (release 1.0.1, AirPort_RTW88 2.0.1)"}
 NET_TABLE = [
-    ("0200", "8086:1533 8086:1096 8086:100f 8086:105e 8086:104b 8086:10f6", "nativo",
-     "Intel I210, 80003ES2LAN, 82545EM, 82571, 82566DC ou 82574L: driver da Apple.", "ktext"),
-    ("0200", "8086:15f2", "nativo", "Intel I225-LM: driver da Apple do macOS 10.15 em diante.", "ktext"),
-    ("0200", "8086:15f3", "ajuste manual", "Intel I225-V: pede as DeviceProperties do guia Comet Lake (10.15+); do macOS 13 em diante, "
-     "o AppleIntelI210Ethernet antigo ou o AppleIGC. Ainda não automatizado.", "ktext"),
-    ("0200", "8086:125b 8086:125c", "kext manual", "Intel I226: AppleIGC. Ainda não automatizado.", "ktext"),
-    ("0200", "8086:1539", "kext manual", "Intel I211: SmallTreeIntel82576 até o macOS 11; AppleIGB do macOS 12 em diante. "
-     "Ainda não automatizado.", "ktext"),
-    ("0200", "10ec:8136", "kext manual", "Realtek RTL810x (10/100): RealtekRTL8100, macOS 10.12 em diante. Ainda não automatizado.", "ktext"),
-    ("0200", "1d6a:0001 1d6a:d107 1d6a:07b1 1d6a:80b1 1d6a:87b1 1d6a:88b1 1d6a:89b1 1d6a:91b1 1d6a:92b1 1d6a:00c0 1d6a:04c0", "nativo",
-     "Aquantia AQC107/AQC113: driver da Apple; firmware antigo da placa pode precisar de atualização.", "ktext"),
-    ("0200", "14e4:1684 14e4:16b0 14e4:16b4 14e4:1682 14e4:1686", "nativo",
-     "Broadcom BCM5764M/57761/57762/57765/57766: driver da Apple.", "ktext"),
-    ("0200", "14e4:165a", "kext manual", "Broadcom BCM5722: BCM5722D. Ainda não automatizado.", "ktext"),
-    ("0280", "8086:*", "kext manual", "Wi-Fi Intel: AirportItlwm (um arquivo por versão, do macOS 10.13 ao 14; funciona no recovery e pede "
-     "SecureBootModel ligado) ou itlwm com o app HeliPort (não funciona no recovery). Ainda não automatizado.", "ktext"),
-    ("0280", "14e4:43a0 14e4:43ba 14e4:43b1 14e4:43a3", "nativo", "Broadcom BCM4360/43602/4352/4350: driver da Apple até o macOS 12, "
-     "segundo o guia; placa que não é Apple nem Fenvi pede AirportBrcmFixup.", "wifi"),
-    ("0280", "14e4:4353 14e4:4331", "nativo até o 10.15", "Broadcom BCM43224/BCM4331: driver da Apple até o macOS 10.15.", "wifi"),
-    ("0280", "14e4:432b", "nativo até o 10.14", "Broadcom BCM4322: driver da Apple até o macOS 10.14.", "wifi"),
-    ("0280", "168c:002a 168c:002b 168c:002e 168c:0030 168c:0023 168c:0024 168c:001c", "nativo até o 10.13",
-     "Atheros AR928x/AR9285/AR9287/AR9380/AR5416/AR5418/AR242x: driver da Apple até o macOS 10.13; depois, o kext "
-     "IO80211HighSierra indicado no guia.", "wifi-kext"),
-    ("0280", "168c:0034 168c:0032 168c:0036", "kext manual", "Atheros AR946x/AR9485/AR9565: ATH9KFixup. Ainda não automatizado.", "wifi-kext"),
-    ("0280", "14e4:4315 14e4:4727 14e4:43ec 14e4:4365 14e4:4359", "sem driver conhecido",
-     "Broadcom BCM4312/4313/4356/43142/43228: o guia lista como sem suporte. Alternativa: adaptador USB ou trocar a placa.", "wifi"),
-    ("0280", "10ec:c822 10ec:c82f 10ec:b822 10ec:c821 10ec:b821", "com kext do Sonoma 14.4 em diante",
-     "Realtek RTL8822CE/8822BE/8821CE: AirPort_RTW88 com a pilha Wi-Fi antiga (IOSkywalkFamily, IO80211FamilyLegacy e "
-     "AMFIPass) e o bloqueio do IOSkywalkFamily do sistema, incluídos pelo gerador no Sonoma e no Sequoia. Do Ventura para "
-     "trás: adaptador USB (o Ventura 13.7.7 tem configuração própria no pacote do driver, que o gerador ainda não monta).",
+    ("0200", "8086:1533 8086:1096 8086:100f 8086:105e 8086:104b 8086:10f6", "native",
+     "Intel I210, 80003ES2LAN, 82545EM, 82571, 82566DC or 82574L: Apple driver.", "ktext"),
+    ("0200", "8086:15f2", "native", "Intel I225-LM: Apple driver from macOS 10.15 on.", "ktext"),
+    ("0200", "8086:15f3", "manual adjustment", "Intel I225-V: needs the DeviceProperties of the Comet Lake guide (10.15+); from macOS 13 on, "
+     "the old AppleIntelI210Ethernet or AppleIGC. Not automated yet.", "ktext"),
+    ("0200", "8086:125b 8086:125c", "manual kext", "Intel I226: AppleIGC. Not automated yet.", "ktext"),
+    ("0200", "8086:1539", "manual kext", "Intel I211: SmallTreeIntel82576 up to macOS 11; AppleIGB from macOS 12 on. "
+     "Not automated yet.", "ktext"),
+    ("0200", "10ec:8136", "manual kext", "Realtek RTL810x (10/100): RealtekRTL8100, macOS 10.12 on. Not automated yet.", "ktext"),
+    ("0200", "1d6a:0001 1d6a:d107 1d6a:07b1 1d6a:80b1 1d6a:87b1 1d6a:88b1 1d6a:89b1 1d6a:91b1 1d6a:92b1 1d6a:00c0 1d6a:04c0", "native",
+     "Aquantia AQC107/AQC113: Apple driver; an old firmware on the card may need an update.", "ktext"),
+    ("0200", "14e4:1684 14e4:16b0 14e4:16b4 14e4:1682 14e4:1686", "native",
+     "Broadcom BCM5764M/57761/57762/57765/57766: Apple driver.", "ktext"),
+    ("0200", "14e4:165a", "manual kext", "Broadcom BCM5722: BCM5722D. Not automated yet.", "ktext"),
+    ("0280", "8086:*", "manual kext", "Intel Wi-Fi: AirportItlwm (one file per version, from macOS 10.13 to 14; works in the recovery and needs "
+     "SecureBootModel on) or itlwm with the HeliPort app (does not work in the recovery). Not automated yet.", "ktext"),
+    ("0280", "14e4:43a0 14e4:43ba 14e4:43b1 14e4:43a3", "native", "Broadcom BCM4360/43602/4352/4350: Apple driver up to macOS 12, "
+     "according to the guide; a card that is neither Apple nor Fenvi needs AirportBrcmFixup.", "wifi"),
+    ("0280", "14e4:4353 14e4:4331", "native up to 10.15", "Broadcom BCM43224/BCM4331: Apple driver up to macOS 10.15.", "wifi"),
+    ("0280", "14e4:432b", "native up to 10.14", "Broadcom BCM4322: Apple driver up to macOS 10.14.", "wifi"),
+    ("0280", "168c:002a 168c:002b 168c:002e 168c:0030 168c:0023 168c:0024 168c:001c", "native up to 10.13",
+     "Atheros AR928x/AR9285/AR9287/AR9380/AR5416/AR5418/AR242x: Apple driver up to macOS 10.13; after that, the "
+     "IO80211HighSierra kext given in the guide.", "wifi-kext"),
+    ("0280", "168c:0034 168c:0032 168c:0036", "manual kext", "Atheros AR946x/AR9485/AR9565: ATH9KFixup. Not automated yet.", "wifi-kext"),
+    ("0280", "14e4:4315 14e4:4727 14e4:43ec 14e4:4365 14e4:4359", "no known driver",
+     "Broadcom BCM4312/4313/4356/43142/43228: the guide lists them as unsupported. Alternative: a USB adapter or replacing the card.", "wifi"),
+    ("0280", "10ec:c822 10ec:c82f 10ec:b822 10ec:c821 10ec:b821", "with a kext from Sonoma 14.4 on",
+     "Realtek RTL8822CE/8822BE/8821CE: AirPort_RTW88 with the old Wi-Fi stack (IOSkywalkFamily, IO80211FamilyLegacy and "
+     "AMFIPass) and the system IOSkywalkFamily blocked, included by the generator on Sonoma and Sequoia. From Ventura "
+     "back: a USB adapter (Ventura 13.7.7 has its own configuration in the driver package, which the generator does not build yet).",
      "rtw88"),
     ("0280", "10ec:8812 10ec:8813", "experimental",
-     "Realtek RTL8812AE/8814AE: sem driver da Apple. Porta experimental: Feixiao (rtw88.kext + rtw88ctl, macOS 11 em diante). "
-     "No 10.15 ou anterior: adaptador USB.", "feixiao"),
-    ("0280", "10ec:*", "sem driver conhecido", "Wi-Fi Realtek PCIe: sem driver da Apple e sem porta conhecida para este ID. "
-     "Alternativa: adaptador USB.", "wifi"),
+     "Realtek RTL8812AE/8814AE: no Apple driver. Experimental port: Feixiao (rtw88.kext + rtw88ctl, macOS 11 on). "
+     "On 10.15 or older: a USB adapter.", "feixiao"),
+    ("0280", "10ec:*", "no known driver", "Realtek PCIe Wi-Fi: no Apple driver and no known port for this ID. "
+     "Alternative: a USB adapter.", "wifi"),
 ]
-# Adaptadores Wi-Fi USB: IDs do Info.plist do RtWlanU.kext 1830.32.b13 (driver da Realtek; pacote oficial TP-Link
-# "Archer T2U_Plus_Nano_200105_Mac10.15.zip", SHA-256 42b59b0b...4714, lido em 13/11/2026).
+# USB Wi-Fi adapters: IDs from the Info.plist of RtWlanU.kext 1830.32.b13 (Realtek driver; official TP-Link package
+# "Archer T2U_Plus_Nano_200105_Mac10.15.zip", SHA-256 42b59b0b...4714, read on 2026-11-13).
 RTWLANU = ("0409:0408 0411:0242 0411:025d 0411:029b 0411:029d 04bb:0952 04bb:0953 04bb:0959 04bb:095a 04ca:8602 "
            "050d:1106 050d:1109 056e:4007 056e:4008 056e:400b 056e:400d 056e:400e 056e:400f 056e:4010 056e:4011 "
            "0586:3426 058c:ff20 0789:016e 07b8:0811 07b8:8179 07b8:818b 07b8:8812 0846:9051 0846:9052 0846:9054 "
@@ -214,34 +214,34 @@ RTWLANU = ("0409:0408 0411:0242 0411:025d 0411:029b 0411:029d 04bb:0952 04bb:095
            "2357:0127 2357:0128 2357:0129 2357:012a 2357:012c 2357:012d 2357:012e 2357:012f 2357:0132 2604:0012 "
            "2c2b:0002 7392:a611 7392:a811 7392:a812 7392:a813 7392:a822 7392:a833 7392:a834 7392:b611 7392:b722 "
            "7392:b811 7392:b822 7392:c822 7392:d822 7392:e822").split()
-USB_WIFI_TEXT = ("coberto pelo driver da Realtek RtWlanU 1830.32.b13: pacote do fabricante até o macOS 10.15; do 11 em diante só "
-                 "o pacote da comunidade (chris1111/Wireless-USB-Big-Sur-Adapter, sem código-fonte, pede SIP desligado). "
-                 "Instala em /Library/Extensions depois do sistema pronto: não dá rede no recovery.")
-# Bluetooth USB por fabricante. Fontes: acidanthera/BrcmPatchRAM (README), OpenIntelWireless/IntelBluetoothFirmware,
-# apple.stackexchange.com/questions/94402 e kb.parallels.com/en/124812 (troca para o adaptador externo no 10.15).
+USB_WIFI_TEXT = ("covered by the Realtek driver RtWlanU 1830.32.b13: vendor package up to macOS 10.15; from 11 on only "
+                 "the community package (chris1111/Wireless-USB-Big-Sur-Adapter, no source code, needs SIP off). "
+                 "It installs to /Library/Extensions after the system is ready: it gives no network in the recovery.")
+# USB Bluetooth per vendor. Sources: acidanthera/BrcmPatchRAM (README), OpenIntelWireless/IntelBluetoothFirmware,
+# apple.stackexchange.com/questions/94402 and kb.parallels.com/en/124812 (switch to the external adapter on 10.15).
 USB_BT = {
-    "8087": ("kext manual", "Bluetooth Intel: IntelBluetoothFirmware + IntelBTPatcher (mais IntelBluetoothInjector do 10.13 ao 11 e "
-             "BlueToolFixup do 12 em diante). Ainda não automatizado."),
-    "0bda": ("sem driver conhecido", "Bluetooth Realtek fora da lista do RealtekBluetoothFirmware. Alternativa: adaptador "
-             "USB; no 10.15 o sistema passa a usar o adaptador externo sozinho (se não passar: "
+    "8087": ("manual kext", "Intel Bluetooth: IntelBluetoothFirmware + IntelBTPatcher (plus IntelBluetoothInjector from 10.13 to 11 and "
+             "BlueToolFixup from 12 on). Not automated yet."),
+    "0bda": ("no known driver", "Realtek Bluetooth outside the RealtekBluetoothFirmware list. Alternative: a USB "
+             "adapter; on 10.15 the system switches to the external adapter by itself (if it does not: "
              "sudo nvram bluetoothHostControllerSwitchBehavior=always)."),
-    "0a12": ("a testar", "Bluetooth CSR: controlador HCI padrão; relatos divididos no 10.15 (alguns funcionam ao ligar, clones baratos "
-             "não). Do macOS 12 em diante pede BlueToolFixup."),
-    "0a5c": ("kext manual", "Bluetooth Broadcom: BrcmPatchRAM + BrcmFirmwareData (mais BrcmBluetoothInjector até o 11 e BlueToolFixup "
-             "do 12 em diante), se o ID estiver no Info.plist do BrcmPatchRAM. Ainda não automatizado."),
+    "0a12": ("to be tested", "CSR Bluetooth: standard HCI controller; mixed reports on 10.15 (some work when plugged in, cheap clones "
+             "do not). From macOS 12 on it needs BlueToolFixup."),
+    "0a5c": ("manual kext", "Broadcom Bluetooth: BrcmPatchRAM + BrcmFirmwareData (plus BrcmBluetoothInjector up to 11 and BlueToolFixup "
+             "from 12 on), if the ID is in the BrcmPatchRAM Info.plist. Not automated yet."),
 }
 
-# Wi-Fi Realtek RTL8822CE/8822BE/8821CE: AirPort_RTW88 (xnoah222). Do Sonoma 14.4 em diante ele roda sobre a pilha Wi-Fi
-# antiga que vem no mesmo pacote (pasta "Sonoma - Tahoe"): IOSkywalkFamily, IO80211FamilyLegacy e AMFIPass, com o
-# IOSkywalkFamily do sistema bloqueado (Kernel/Block, Exclude, MinKernel 23.0.0, como nas imagens do README do driver).
-# A mesma combinação, com o AirPort_RTW89, roda no Sequoia 15.8.3 do HP 14-em0021la (HarveyYasuo/hp-14-em0021la-sequoia).
+# Realtek Wi-Fi RTL8822CE/8822BE/8821CE: AirPort_RTW88 (xnoah222). From Sonoma 14.4 on it runs on the old Wi-Fi stack
+# that comes in the same package (folder "Sonoma - Tahoe"): IOSkywalkFamily, IO80211FamilyLegacy and AMFIPass, with the
+# system IOSkywalkFamily blocked (Kernel/Block, Exclude, MinKernel 23.0.0, as in the pictures of the driver's README).
+# The same combination, with AirPort_RTW89, runs on Sequoia 15.8.3 on the HP 14-em0021la (HarveyYasuo/hp-14-em0021la-sequoia).
 RTW88_REPO = "xnoah222/Realtek-AirPort-Family"
-RTW88_IDS = "10ec:c822 10ec:c82f 10ec:b822 10ec:c821 10ec:b821".split()  # IOPCIMatch do AirPort_RTW88 2.0.1
+RTW88_IDS = "10ec:c822 10ec:c82f 10ec:b822 10ec:c821 10ec:b821".split()  # IOPCIMatch of AirPort_RTW88 2.0.1
 RTW88_KEXTS = ["IOSkywalkFamily", "IO80211FamilyLegacy", "AMFIPass", "AirPort_RTW88"]
 RTW88_MIN_OS = 14.0
-# Bluetooth Realtek USB: RealtekBluetoothFirmware 1.0.2 (thegwchr; o repositório de origem saiu do GitHub). Cópia
-# fixada no commit do HarveyYasuo em que ela roda no Sequoia 15.8.3, com BlueToolFixup (acidanthera) e as variáveis
-# de NVRAM do docs/BLUETOOTH.md dele. IDs: IOKitPersonalities do Info.plist dessa cópia.
+# Realtek USB Bluetooth: RealtekBluetoothFirmware 1.0.2 (thegwchr; the original repository left GitHub). Copy
+# pinned to the HarveyYasuo commit in which it runs on Sequoia 15.8.3, with BlueToolFixup (acidanthera) and the NVRAM
+# variables of its docs/BLUETOOTH.md. IDs: IOKitPersonalities of the Info.plist of that copy.
 RTKBT_BASE = ("https://raw.githubusercontent.com/HarveyYasuo/hp-14-em0021la-sequoia/"
               "5a4cae73051277ff2276876cfad53ecb9428fe61/EFI/OC/Kexts/RealtekBluetoothFirmware.kext/Contents/")
 RTKBT_FILES = {"Info.plist": "ebf63628758e2bc8312fae6ec58357c24b6d606cdb14c14f3e1a9e11e386cdbc",
@@ -256,12 +256,12 @@ RTKBT_IDS = ("0489:e085 0489:e08b 0489:e112 0489:e122 0489:e123 0489:e125 0489:e
              "13d3:3586 13d3:3587 13d3:3591 13d3:3592 13d3:3600 13d3:3601 13d3:3612 13d3:3616 13d3:3617 13d3:3618 "
              "13d3:3619 2001:332a 2357:0604 2550:8761 2b89:6275 2b89:8761 2c0a:8761 2ff8:3051 2ff8:b011 3625:010b "
              "6655:8771 7392:a611 7392:c611 7392:e611").split()
-RTKBT_MIN_OS = 12.0  # BlueToolFixup: macOS 12 em diante (README do BrcmPatchRAM)
+RTKBT_MIN_OS = 12.0  # BlueToolFixup: macOS 12 on (BrcmPatchRAM README)
 RTKBT_NVRAM = {"bluetoothExternalDongleFailed": bytes.fromhex("00"),
                "bluetoothInternalControllerInfo": bytes(14),
-               "bluetoothHostControllerSwitchBehavior": "always"}  # String, como na EFI do HarveyYasuo
+               "bluetoothHostControllerSwitchBehavior": "always"}  # String, as in HarveyYasuo's EFI
 
-COMPONENTS = {  # kext/arquivo: (repositório, padrão do asset, nome da .kext dentro do zip)
+COMPONENTS = {  # kext/file: (repository, asset pattern, name of the .kext inside the zip)
     "Lilu": ("acidanthera/Lilu", "RELEASE", ["Lilu.kext"]),
     "VirtualSMC": ("acidanthera/VirtualSMC", "RELEASE", ["VirtualSMC.kext", "SMCProcessor.kext", "SMCSuperIO.kext", "SMCBatteryManager.kext"]),
     "WhateverGreen": ("acidanthera/WhateverGreen", "RELEASE", ["WhateverGreen.kext"]),
@@ -278,12 +278,12 @@ COMPONENTS = {  # kext/arquivo: (repositório, padrão do asset, nome da .kext d
     "HoRNDIS": ("TomHeaven/HoRNDIS", "Release", ["HoRNDIS.kext"]),
     "BrcmPatchRAM": ("acidanthera/BrcmPatchRAM", "RELEASE", ["BlueToolFixup.kext"]),
 }
-# Kexts fora de release do GitHub: URL fixa (a mesma do ktext.md da Dortania) e SHA-256 conferido
+# Kexts outside GitHub releases: fixed URL (the same as in Dortania's ktext.md) and checked SHA-256
 DIRECT = {
     "AppleMCEReporterDisabler": ("https://github.com/acidanthera/bugtracker/files/3703498/AppleMCEReporterDisabler.kext.zip",
                                  "470417c4958dd6ecb982182140a6b76cf85f847c15f1b0f6f59617d5abcc5f76"),
 }
-# Ordem de carga: dependências antes dos plugins
+# Load order: dependencies before plugins
 KEXT_ORDER = ["Lilu", "VirtualSMC", "WhateverGreen", "AppleALC", "SMCProcessor", "SMCSuperIO", "SMCBatteryManager",
               "ECEnabler", "AppleMCEReporterDisabler", "IntelMausi", "RealtekRTL8111", "LucyRTL8125Ethernet",
               "AtherosE2200Ethernet", "HoRNDIS", "IOSkywalkFamily", "IO80211FamilyLegacy", "AMFIPass", "AirPort_RTW88",
@@ -293,48 +293,48 @@ SSDT_URL = "https://github.com/dortania/Getting-Started-With-ACPI/raw/master/ext
 AMD_PATCHES_URL = "https://raw.githubusercontent.com/AMD-OSX/AMD_Vanilla/master/patches.plist"
 OC_REPO = "acidanthera/OpenCorePkg"
 DRIVERS = ["OpenRuntime.efi", "OpenHfsPlus.efi", "ResetNvramEntry.efi"]
-CACHE_TTL = 86400  # releases e patches do AMD Vanilla mudam: cache de 24 h, não eterno
+CACHE_TTL = 86400  # releases and the AMD Vanilla patches change: 24 h cache, not eternal
 MARKER = ".fzmac-build"
 DEFAULT_OPTS = {"fb_only": False, "tether": "none", "i2c_hid": False, "hide_nvme": False, "lang": "en-US:0",
                 "booter": "A", "oc_debug": False, "iasl": "", "smbios": "", "boot_arg": [],
                 "max_slide": 0, "hfs": "open", "video": "auto", "amd_pat": "algrey",
                 "platform": "", "i2c_mode": "polling", "acpi_dir": "", "xosi": False,
                 "release_usb": "auto", "force_exit_bs": False}
-# Argumentos que deixam o macOS no vídeo básico, sem aceleração. Cada um só é lido pelo driver da sua família; os outros
-# o ignoram. -radvesa e -igfxvesa: WhateverGreen (README). nv_disable=1 e -amd_no_dgpu_accel: do próprio macOS
+# Arguments that keep macOS on basic video, without acceleration. Each one is only read by the driver of its family; the others
+# ignore it. -radvesa and -igfxvesa: WhateverGreen (README). nv_disable=1 and -amd_no_dgpu_accel: from macOS itself
 # (Dortania, GPU Buyers Guide, misc/bootflag.md).
 BASIC_VIDEO_ARGS = ["-radvesa", "-igfxvesa", "nv_disable=1", "-amd_no_dgpu_accel"]
 APPLE_BOOT_GUID = "7C436110-AB2A-4BBB-A880-FE41995C9F82"
-# Satélites do VoodooI2C que casam pelo nome ACPI do dispositivo (IOPropertyMatch "name" dos Info.plist da release 2.9.1).
-# Todo dispositivo com _CID PNP0C50 (HID sobre I2C, o protocolo da Microsoft) usa o VoodooI2CHID.
+# VoodooI2C satellites that match by the ACPI name of the device (IOPropertyMatch "name" of the Info.plist files of release 2.9.1).
+# Every device with _CID PNP0C50 (HID over I2C, Microsoft's protocol) uses VoodooI2CHID.
 I2C_SATELLITE = {"ELAN0000": "VoodooI2CELAN", "FTE1001": "VoodooI2CFTE", "ATML0001": "VoodooI2CAtmelMXT",
                  "SYNA2B33": "VoodooI2CSynaptics"}
 
-# Dortania, config.plist/security.md: em 10.13-10.15 só SMBIOS com T2 (e na versão mínima) aceitam SecureBootModel=Default
+# Dortania, config.plist/security.md: on 10.13-10.15 only SMBIOS with T2 (and at the minimum version) accept SecureBootModel=Default
 T2_MIN = {"iMacPro1,1": 10.13, "MacBookPro15,1": 10.13, "MacBookPro15,2": 10.13, "Macmini8,1": 10.14,
           "MacBookAir8,1": 10.14, "MacBookPro15,3": 10.14, "MacBookPro15,4": 10.14, "MacBookAir8,2": 10.14,
           "MacBookPro16,1": 10.15, "MacPro7,1": 10.15, "MacBookAir9,1": 10.15, "MacBookPro16,2": 10.15,
           "MacBookPro16,3": 10.15, "MacBookPro16,4": 10.15, "iMac20,1": 10.15, "iMac20,2": 10.15}
-# Dortania, UEFI -> APFS: sem isto o OpenCore só carrega o driver APFS do Big Sur em diante
+# Dortania, UEFI -> APFS: without this OpenCore only loads the APFS driver from Big Sur on
 APFS_MIN = {10.13: (748077008000000, 20180621), 10.14: (945275007000000, 20190820), 10.15: (1412101001000000, 20200306)}
-# Dortania, AMD/zen.md (Booter -> Quirks). A = tabela; B = alternativa da própria página quando o firmware OEM falha
-# com RebuildAppleMemoryMap; C = SetupVirtualMap desligado (firmwares AMD recentes)
+# Dortania, AMD/zen.md (Booter -> Quirks). A = table; B = alternative from the same page for when the OEM firmware fails
+# with RebuildAppleMemoryMap; C = SetupVirtualMap off (recent AMD firmware)
 BOOTER_AMD = {
     "A": {"EnableWriteUnprotector": False, "RebuildAppleMemoryMap": True, "SyncRuntimePermissions": True, "SetupVirtualMap": True},
     "B": {"EnableWriteUnprotector": True, "RebuildAppleMemoryMap": False, "SyncRuntimePermissions": False, "SetupVirtualMap": True},
     "C": {"EnableWriteUnprotector": False, "RebuildAppleMemoryMap": True, "SyncRuntimePermissions": True, "SetupVirtualMap": False},
 }
-# Menu por etapas. Fontes: OpenCorePkg 1.0.8, Docs/Configuration.tex (Boot Algorithm, HideAuxiliary, Timeout, ScanPolicy)
-# e Library/OcBootManagementLib (BootEntryManagement.c, OcBootManagementLib.c, BuiltinPicker.c).
+# Staged menu. Sources: OpenCorePkg 1.0.8, Docs/Configuration.tex (Boot Algorithm, HideAuxiliary, Timeout, ScanPolicy)
+# and Library/OcBootManagementLib (BootEntryManagement.c, OcBootManagementLib.c, BuiltinPicker.c).
 OC_SCAN_DEVICE_LOCK = 0x00000002
 MENU_BUS = {"usb": 0x00200000, "sata": 0x00010000, "nvme": 0x00080000}
 MENU_TIMEOUT = 10
-# Nome do instalador no menu (.contentDetails): só ASCII e no máximo 64 bytes (OC_MAX_VOLUME_LABEL_SIZE).
-MENU_LABEL = {"etapas": "Instalar o macOS: etapa 1 (ESPACO = parar e ver tudo)",
-              "manual": "Instalar o macOS (recovery da Apple)"}
+# Name of the installer in the menu (.contentDetails): ASCII only and at most 64 bytes (OC_MAX_VOLUME_LABEL_SIZE).
+MENU_LABEL = {"staged": "Install macOS: stage 1 (SPACE = stop and show everything)",
+              "manual": "Install macOS (Apple recovery)"}
 
 
-# ---------------------------------------------------------------- coleta
+# ---------------------------------------------------------------- collection
 def read(path, default=""):
     try:
         with open(path, errors="replace") as handle:
@@ -344,7 +344,7 @@ def read(path, default=""):
 
 
 def pci_chain(path):
-    """Cadeia de pontes até o dispositivo (ex.: ["00:08.1", "04:00.0"]) e _UID da raiz PCI, para montar o DevicePath."""
+    """Chain of bridges up to the device (e.g. ["00:08.1", "04:00.0"]) and _UID of the PCI root, to build the DevicePath."""
     real = os.path.realpath(path)
     parts = [p for p in real.split("/") if re.match(r"^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-9a-f]$", p)]
     if not parts:
@@ -354,7 +354,7 @@ def pci_chain(path):
 
 
 def collect_extra():
-    """Dados que as regras de AMD/laptop precisam e que o Linux expõe sem root."""
+    """Data that the AMD/laptop rules need and that Linux exposes without root."""
     acpi = []
     for path in sorted(glob.glob("/sys/bus/acpi/devices/*")):
         hid = read(path + "/hid")
@@ -412,7 +412,7 @@ def collect_extra():
 
 
 def collect_acpi(dest):
-    """Copia as tabelas ACPI cruas (precisa de root): é delas que saem SSDT-HPET, XOSI, bateria e trackpad."""
+    """Copies the raw ACPI tables (needs root): SSDT-HPET, XOSI, battery and trackpad come from them."""
     os.makedirs(dest, exist_ok=True)
     copied = 0
     for path in glob.glob("/sys/firmware/acpi/tables/*") + glob.glob("/sys/firmware/acpi/tables/dynamic/*"):
@@ -423,13 +423,13 @@ def collect_acpi(dest):
             except OSError:
                 pass
     if not copied:
-        raise SystemExit("nenhuma tabela ACPI copiada: rode como root (sudo).")
+        raise SystemExit("no ACPI table copied: run it as root (sudo).")
     return copied
 
 
 def collect_acpi_raw():
-    """DSDT e SSDTs embutidos no perfil (zlib + base64), para o JSON bastar quando a EFI é gerada em outra máquina.
-    Só o root lê /sys/firmware/acpi/tables; sem root devolve {}."""
+    """DSDT and SSDTs embedded in the profile (zlib + base64), so that the JSON is enough when the EFI is generated on another machine.
+    Only root reads /sys/firmware/acpi/tables; without root it returns {}."""
     raw = {}
     for path in sorted(glob.glob("/sys/firmware/acpi/tables/[DS]SDT*")):
         try:
@@ -497,9 +497,9 @@ def collect():
 
 
 def collect_more(root=""):
-    """Coleta v3, tudo legível sem root: fuso horário, modo do relógio da placa, driver do Linux por dispositivo PCI,
-    portas USB com o nó ACPI de cada uma (base para um mapa de portas), aparelhos USB em detalhe e discos.
-    'root' só existe para testar contra uma árvore /sys de mentira."""
+    """Collection v3, all of it readable without root: time zone, clock mode of the board, Linux driver per PCI device,
+    USB ports with the ACPI node of each one (base for a port map), USB devices in detail and disks.
+    'root' only exists to test against a fake /sys tree."""
     zone = read(root + "/etc/timezone")
     if not zone and os.path.islink(root + "/etc/localtime"):
         zone = os.path.realpath(root + "/etc/localtime").split("/zoneinfo/")[-1]
@@ -534,14 +534,14 @@ def collect_more(root=""):
             continue
         size = read(path + "/size")
         disks.append({"name": name, "model": read(path + "/device/model"), "gib": int(size) * 512 // 2 ** 30 if size.isdigit() else 0,
-                      "bus": "usb" if "/usb" in real else "nvme" if "/nvme" in real else "sata" if "/ata" in real else "outro",
+                      "bus": "usb" if "/usb" in real else "nvme" if "/nvme" in real else "sata" if "/ata" in real else "other",
                       "rotational": read(path + "/queue/rotational"), "removable": read(path + "/removable")})
     return {"collector": 3, "timezone": zone, "rtc_local": len(adjtime) > 2 and adjtime[2].strip() == "LOCAL",
             "pci_drivers": drivers, "usb_ports": ports, "usb_detail": devices, "disks": disks}
 
 
 def usb_summary(profile):
-    """Uma linha por controladora USB, a partir do que o Linux mostra: portas, pares USB 2/USB 3 e o que é interno."""
+    """One line per USB controller, from what Linux shows: ports, USB 2/USB 3 pairs and what is internal."""
     names = {d["addr"]: d.get("acpi_path", "") for d in profile.get("pci", [])}
     devices = {d["path"]: d for d in profile.get("usb_devices", [])}
     lines = []
@@ -554,23 +554,23 @@ def usb_summary(profile):
             for port in hub["ports"]:
                 dev = devices.get("%s-%s" % (hub["bus"][3:], port["port"].rsplit("port", 1)[-1]))
                 if port["connect_type"] == "hardwired":
-                    inner.append("porta %s interna%s" % (port["port"], " (%s %s)" % (dev["id"], dev["product"]) if dev else ""))
+                    inner.append("port %s internal%s" % (port["port"], " (%s %s)" % (dev["id"], dev["product"]) if dev else ""))
         label = acpi_name(names[pci]) if names.get(pci) else pci
-        lines.append("USB %s: portas no firmware: %d; ligadas a conector ou aparelho: %d%s%s." % (
+        lines.append("USB %s: ports in the firmware: %d; wired to a connector or device: %d%s%s." % (
             label, total, used, "; " + "; ".join(inner) if inner else "",
-            "; acima de 15 é preciso mapear" if total > 15 else "; dentro do limite de 15 do macOS, sem mapa obrigatório"))
+            "; above 15 they have to be mapped" if total > 15 else "; within the macOS limit of 15, no map required"))
     return lines
 
 
-# ---------------------------------------------------------------- situação por componente
-# O gerador informa o que sabe e sempre deixa tentar. A máquina de referência do projeto (Lenovo 82X5, Radeon 610M)
-# era classificada como inviável e instalou o Catalina. Só se recusa o que põe dados em risco (plan["refuse"]).
-STATES = {"ok": "funciona", "ajuste": "funciona com ajuste", "sem_driver": "sem driver conhecido",
-          "sem_registro": "ainda sem registro"}
-MINIMUM = "vídeo básico pelo firmware (sem aceleração), teclado e mouse USB, rede por adaptador USB-Ethernet"
+# ---------------------------------------------------------------- state per component
+# The generator tells what it knows and always lets the user try. The project's reference machine (Lenovo 82X5, Radeon 610M)
+# was classified as unfeasible and it installed Catalina. Only what puts data at risk is refused (plan["refuse"]).
+STATES = {"ok": "works", "adjustment": "works with an adjustment", "no_driver": "no known driver",
+          "no_record": "no record yet"}
+MINIMUM = "basic video from the firmware (no acceleration), USB keyboard and mouse, network through a USB-Ethernet adapter"
 
 
-# ---------------------------------------------------------------- análise
+# ---------------------------------------------------------------- analysis
 def intel_platform(cpu):
     model, stepping = cpu["model"], cpu["stepping"]
     if cpu["family"] != 6:
@@ -595,7 +595,7 @@ def intel_platform(cpu):
 
 
 def oc_path(dev):
-    """DevicePath do OpenCore (PciRoot(..)/Pci(dev,fn)/...) a partir da cadeia coletada; None se o perfil for antigo."""
+    """OpenCore DevicePath (PciRoot(..)/Pci(dev,fn)/...) from the collected chain; None if the profile is old."""
     if not dev.get("chain"):
         return None
     uid = dev.get("root_uid", "")
@@ -612,8 +612,8 @@ def acpi_name(path):
 
 
 def cpur_dsl(cpus):
-    """SSDT-CPUR sob medida: mesmo formato do SSDT-CPUR da Dortania (naveenkrdy), mas só para os Device(ACPI0007)
-    que este firmware declara. O pré-compilado referencia \\_SB.PLTF.C000-C00B sem CondRefOf."""
+    """Custom SSDT-CPUR: same format as Dortania's SSDT-CPUR (naveenkrdy), but only for the Device(ACPI0007)
+    that this firmware declares. The precompiled one references \\_SB.PLTF.C000-C00B without CondRefOf."""
     lines = ['DefinitionBlock ("", "SSDT", 2, "FZMAC", "CpuR", 0x00003000)', "{"]
     lines += ["    External (%s, DeviceObj)" % acpi_name(c["path"]) for c in cpus]
     lines += ["", "    Scope (\\_SB)", "    {"]
@@ -624,13 +624,13 @@ def cpur_dsl(cpus):
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------- ACPI sob medida (trackpad I2C)
+# ---------------------------------------------------------------- custom ACPI (I2C trackpad)
 AML_BOXES = ((b"\x10", "scope"), (b"\x5b\x82", "device"), (b"\x5b\x83", "processor"), (b"\x5b\x84", "power"),
              (b"\x5b\x85", "thermal"))
 
 
 def aml_pkglen(buf, pos):
-    """PkgLength do AML: (tamanho, bytes usados)."""
+    """AML PkgLength: (size, bytes used)."""
     lead = buf[pos]
     extra = lead >> 6
     if not extra:
@@ -642,7 +642,7 @@ def aml_pkglen(buf, pos):
 
 
 def aml_name(buf, pos):
-    """NameString do AML: (prefixo, [segmentos de 4 letras], bytes usados) ou None se não for um nome."""
+    """AML NameString: (prefix, [4-letter segments], bytes used) or None if it is not a name."""
     start, prefix = pos, ""
     if buf[pos:pos + 1] == b"\\":
         prefix, pos = "\\", pos + 1
@@ -664,7 +664,7 @@ def aml_name(buf, pos):
 
 
 def aml_boxes(buf):
-    """Scope/Device/Processor/PowerResource/ThermalZone plausíveis: (início, fim, tipo, prefixo, segmentos, corpo)."""
+    """Scope/Device/Processor/PowerResource/ThermalZone that look plausible: (start, end, type, prefix, segments, body)."""
     found = []
     for op, kind in AML_BOXES:
         pos = buf.find(op, 36)
@@ -682,7 +682,7 @@ def aml_boxes(buf):
 
 
 def aml_locate(buf, path, boxes=None):
-    r"""Objetos (Device, Scope...) cujo caminho absoluto é 'path' no formato do sysfs (\_SB_.I2CA.TPDD)."""
+    r"""Objects (Device, Scope...) whose absolute path is 'path' in the sysfs format (\_SB_.I2CA.TPDD)."""
     want = [seg.ljust(4, "_") for seg in path.lstrip("\\").split(".")]
     boxes = aml_boxes(buf) if boxes is None else boxes
     hits = []
@@ -690,10 +690,10 @@ def aml_locate(buf, path, boxes=None):
         if box[4][-1] != want[-1]:
             continue
         chain = []
-        for outer in boxes:  # quem contém este objeto, de fora para dentro; descarta falso positivo mal aninhado
+        for outer in boxes:  # what contains this object, from the outside in; drops badly nested false positives
             if outer[0] < box[0] and outer[1] >= box[1] and (not chain or (outer[0] >= chain[-1][5] and outer[1] <= chain[-1][1])):
                 chain.append(outer)
-        for skip in [None] + list(range(len(chain))):  # tolera um falso positivo no meio da cadeia
+        for skip in [None] + list(range(len(chain))):  # tolerates one false positive in the middle of the chain
             names = []
             for index, item in enumerate(chain + [box]):
                 if index == skip:
@@ -706,13 +706,13 @@ def aml_locate(buf, path, boxes=None):
 
 
 def aml_member(buf, box, boxes, name):
-    """Objeto 'name' declarado direto no dispositivo: ("method", posição do nome, fim), ("name", posição, None) ou None."""
+    """Object 'name' declared directly in the device: ("method", position of the name, end), ("name", position, None) or None."""
     inner = [b for b in boxes if b[0] > box[0] and b[1] <= box[1]]
     tag = name.encode()
     pos = buf.find(tag, box[5], box[1])
     while pos != -1:
         if not any(b[0] <= pos < b[1] for b in inner):
-            for back in (2, 3, 4, 5):  # MethodOp (0x14), PkgLength de 1 a 4 bytes, nome
+            for back in (2, 3, 4, 5):  # MethodOp (0x14), PkgLength of 1 to 4 bytes, name
                 start = pos - back
                 if start >= box[5] and buf[start] == 0x14:
                     length, used = aml_pkglen(buf, start + 1)
@@ -725,7 +725,7 @@ def aml_member(buf, box, boxes, name):
 
 
 def aml_rename(buf, pos, end, new):
-    """(Find, Replace) que troca só o nome em 'pos' e que aparece uma única vez na tabela; None se não houver."""
+    """(Find, Replace) that changes only the name at 'pos' and that appears only once in the table; None if there is none."""
     stops = [pos + size for size in (12, 16, 24, 32, 48, 64) if end is None or pos + size <= end]
     stops += [end] if end is not None and end - pos <= 512 else []
     for back in (0, 4, 8, 16, 32):
@@ -737,7 +737,7 @@ def aml_rename(buf, pos, end, new):
 
 
 def acpi_tables(profile, opts):
-    """{nome: bytes} das tabelas DSDT/SSDT do destino: --acpi-dir, pasta registrada no perfil ou cópia embutida no JSON."""
+    """{name: bytes} of the target's DSDT/SSDT tables: --acpi-dir, folder recorded in the profile or copy embedded in the JSON."""
     for folder in (opts.get("acpi_dir"), (profile.get("acpi_dump") or {}).get("dir")):
         tables = {}
         if folder and os.path.isdir(folder):
@@ -752,13 +752,13 @@ def acpi_tables(profile, opts):
 
 
 def acpi_present(dev):
-    """_STA lido pelo Linux: presente, habilitado e funcionando (bits 0, 1 e 3); sem _STA o dispositivo existe sempre."""
+    """_STA read by Linux: present, enabled and working (bits 0, 1 and 3); without _STA the device always exists."""
     status = dev.get("status", "")
     return status == "" or (status.isdigit() and int(status) & 0x0B == 0x0B)
 
 
 def i2c_devices(profile):
-    """Dispositivos de entrada I2C que o Linux viu presentes, com a controladora (o pai no caminho ACPI)."""
+    """I2C input devices that Linux saw as present, with their controller (the parent in the ACPI path)."""
     acpi = profile.get("acpi") or []
     by_path = {d["path"]: d for d in acpi if d.get("path")}
     by_pci = {d.get("acpi_path"): d for d in profile.get("pci", []) if d.get("acpi_path")}
@@ -776,7 +776,7 @@ def i2c_devices(profile):
 
 
 def sta_dsl(items):
-    """SSDT que devolve _STA = 0x0F no macOS (Darwin) e o valor original (XSTA) nos outros sistemas."""
+    """SSDT that returns _STA = 0x0F on macOS (Darwin) and the original value (XSTA) on the other systems."""
     lines = ['DefinitionBlock ("", "SSDT", 2, "FZMAC", "I2cSta", 0x00001000)', "{"]
     for path, kind in items:
         lines += ["    External (%s, DeviceObj)" % acpi_name(path),
@@ -789,19 +789,19 @@ def sta_dsl(items):
 
 
 def aml_pkg(body):
-    """PkgLength + corpo; o tamanho codificado inclui os próprios bytes do PkgLength."""
+    """PkgLength + body; the encoded size includes the bytes of PkgLength itself."""
     for extra in range(4):
         total = len(body) + 1 + extra
         if not extra and total <= 0x3F:
             return bytes([total]) + body
         if extra and total < 1 << (4 + 8 * extra):
             return bytes([(extra << 6) | (total & 0x0F)] + [(total >> (4 + 8 * i)) & 0xFF for i in range(extra)]) + body
-    raise ValueError("bloco AML grande demais")
+    raise ValueError("AML block too large")
 
 
 def sta_aml(paths):
-    """O mesmo SSDT do sta_dsl(), montado direto em AML: assim o trackpad não depende de ter o iasl instalado.
-    Só cobre _STA original declarado como Method (é o único caso que o i2c_acpi() aceita)."""
+    """The same SSDT as sta_dsl(), built directly in AML: this way the trackpad does not depend on having iasl installed.
+    It only covers an original _STA declared as a Method (the only case that i2c_acpi() accepts)."""
     body = b""
     for path in paths:
         segs = [seg.ljust(4, "_").encode() for seg in path.lstrip("\\").split(".")]
@@ -816,12 +816,12 @@ def sta_aml(paths):
 
 
 def i2c_acpi(plan, profile, opts):
-    """Para cada dispositivo I2C: se o _STA dele é calculado pelo firmware (em geral só para Windows/Linux), prepara o
-    rename _STA -> XSTA limitado a esse dispositivo e o SSDT que o declara presente no macOS."""
+    """For each I2C device: if its _STA is computed by the firmware (usually only for Windows/Linux), prepares the
+    _STA -> XSTA rename limited to that device and the SSDT that declares it present on macOS."""
     tables = acpi_tables(profile, opts)
     if not tables:
-        plan["needs"].append("Trackpad I2C: faltam as tabelas ACPI do destino (rode o collect como root ou passe --acpi-dir). "
-                             "Sem elas não dá para saber se o firmware esconde o trackpad do macOS.")
+        plan["needs"].append("I2C trackpad: the target's ACPI tables are missing (run collect as root or pass --acpi-dir). "
+                             "Without them there is no way to know whether the firmware hides the trackpad from macOS.")
         return
     items = []
     for dev in plan["i2c"]:
@@ -834,30 +834,30 @@ def i2c_acpi(plan, profile, opts):
                 where = (name, buf, boxes, hits[0])
                 break
         if not where:
-            plan["needs"].append("Trackpad I2C: não localizei %s nas tabelas ACPI; nenhum ajuste de _STA foi gerado." % dev["path"])
+            plan["needs"].append("I2C trackpad: %s was not found in the ACPI tables; no _STA adjustment was generated." % dev["path"])
             continue
         name, buf, boxes, box = where
         member = aml_member(buf, box, boxes, "_STA")
         if member is None or member[0] != "method":
-            plan["notes"].append("%s (%s): %s; nenhum ajuste de ACPI gerado para ele." % (dev["hid"], acpi_name(dev["path"]),
-                                 "sem _STA próprio (presente para qualquer sistema)" if member is None else "_STA é um valor fixo, não um método"))
+            plan["notes"].append("%s (%s): %s; no ACPI adjustment generated for it." % (dev["hid"], acpi_name(dev["path"]),
+                                 "no _STA of its own (present for any system)" if member is None else "_STA is a fixed value, not a method"))
             continue
         rename = aml_rename(buf, member[1], member[2], "XSTA")
         if rename is None:
-            plan["needs"].append("Trackpad I2C: não achei um padrão único para renomear o _STA de %s em %s." % (dev["path"], name))
+            plan["needs"].append("I2C trackpad: no unique pattern was found to rename the _STA of %s in %s." % (dev["path"], name))
             continue
-        plan["acpi_patches"].append({"Comment": "fzmacinstall: _STA -> XSTA em %s" % acpi_name(dev["path"]),
+        plan["acpi_patches"].append({"Comment": "fzmacinstall: _STA -> XSTA in %s" % acpi_name(dev["path"]),
                                      "Find": rename[0].hex(), "Replace": rename[1].hex(), "TableSignature": buf[0:4].hex(),
                                      "OemTableId": buf[16:24].hex(), "TableLength": 0 if buf[0:4] == b"DSDT" else len(buf)})
         items.append((dev["path"], member[0]))
-        plan["notes"].append("%s: o _STA de %s (tabela %s) é calculado pelo firmware; no macOS ele passa a responder "
-                             "presente (rename para XSTA + SSDT-I2CSTA-FZ)." % (dev["hid"], acpi_name(dev["path"]), name))
+        plan["notes"].append("%s: the _STA of %s (table %s) is computed by the firmware; on macOS it now answers "
+                             "present (rename to XSTA + SSDT-I2CSTA-FZ)." % (dev["hid"], acpi_name(dev["path"]), name))
     if items:
         plan["raw_ssdt"]["SSDT-I2CSTA-FZ"] = {"aml": sta_aml([path for path, _ in items]).hex(), "dsl": sta_dsl(items)}
 
 
 def pci_match(spec, ident):
-    """IOPCIMatch do Info.plist ('0xDDDDVVVV' com máscara opcional '&0x...') contra 'vvvv:dddd'."""
+    """IOPCIMatch of the Info.plist ('0xDDDDVVVV' with optional mask '&0x...') against 'vvvv:dddd'."""
     vendor, device = ident.split(":")
     value = (int(device, 16) << 16) | int(vendor, 16)
     for item in spec.split():
@@ -869,8 +869,8 @@ def pci_match(spec, ident):
 
 
 def i2c_finish(plan, profile, kexts_dir, opts):
-    """Depois de copiar os kexts: confere a controladora contra o Info.plist do VoodooI2C baixado e, em modo polling,
-    tira do VoodooGPIO a personalidade que assumiria o GPIO AMD (ele continua carregando como biblioteca)."""
+    """After copying the kexts: checks the controller against the Info.plist of the downloaded VoodooI2C and, in polling mode,
+    removes from VoodooGPIO the personality that would take over the AMD GPIO (it still loads as a library)."""
     with open(os.path.join(kexts_dir, "VoodooI2C.kext", "Contents", "Info.plist"), "rb") as handle:
         info = plistlib.load(handle)
     names, pci_specs = set(), []
@@ -880,9 +880,9 @@ def i2c_finish(plan, profile, kexts_dir, opts):
         pci_specs.append(item.get("IOPCIMatch", ""))
     for dev in {d["ctrl_path"]: d for d in plan["i2c"]}.values():
         known = dev["ctrl_hid"] in names or (dev["ctrl_pci"] and any(pci_match(spec, dev["ctrl_pci"]) for spec in pci_specs))
-        plan["notes"].append("Controladora I2C %s (%s): %s na lista do VoodooI2C %s." % (
-            acpi_name(dev["ctrl_path"]), dev["ctrl_hid"] or dev["ctrl_pci"] or "sem identificação no perfil",
-            "está" if known else "NÃO está", info.get("CFBundleVersion", "?")))
+        plan["notes"].append("I2C controller %s (%s): %s in the list of VoodooI2C %s." % (
+            acpi_name(dev["ctrl_path"]), dev["ctrl_hid"] or dev["ctrl_pci"] or "not identified in the profile",
+            "it is" if known else "it is NOT", info.get("CFBundleVersion", "?")))
     gpio_plist = os.path.join(kexts_dir, "VoodooI2C.kext", "Contents", "PlugIns", "VoodooGPIO.kext", "Contents", "Info.plist")
     present = {d["hid"] for d in profile.get("acpi") or [] if acpi_present(d)}
     if opts["i2c_mode"] == "polling" and os.path.isfile(gpio_plist):
@@ -895,25 +895,25 @@ def i2c_finish(plan, profile, kexts_dir, opts):
         if dropped:
             with open(gpio_plist, "wb") as handle:
                 plistlib.dump(gpio, handle)
-            plan["notes"].append("VoodooGPIO: personalidade %s removida nesta EFI (modo polling); o kext segue carregando só "
-                                 "como biblioteca do VoodooI2C. Para testar o GPIO: --i2c-mode polling-gpio." % ", ".join(dropped))
+            plan["notes"].append("VoodooGPIO: personality %s removed in this EFI (polling mode); the kext still loads only "
+                                 "as a library of VoodooI2C. To test the GPIO: --i2c-mode polling-gpio." % ", ".join(dropped))
 
 
 BASIC_VIDEO_LIMITS = [
-    "Vídeo sem aceleração (sem Metal): interface desenhada pela CPU, sem controle de brilho, "
-    "sem saída HDMI/hot-plug, sem vídeo por hardware, sem DRM.",
-    "Sleep precisa ficar desligado: sem driver de GPU a tela não volta.",
-    "Apps que exigem Metal (Mapas, Fotos, parte do Safari/WebGL, editores de vídeo) falham ou não abrem."]
+    "Video without acceleration (no Metal): interface drawn by the CPU, no brightness control, "
+    "no HDMI output/hot-plug, no hardware video, no DRM.",
+    "Sleep has to stay off: without a GPU driver the screen does not come back.",
+    "Apps that require Metal (Maps, Photos, part of Safari/WebGL, video editors) fail or do not open."]
 
 
 def basic_video(plan, reason):
-    """Rede de segurança do vídeo: sem driver de GPU, o macOS desenha na tela que o firmware deixou pronta (GOP).
-    Não é bloqueio: a máquina de referência (Radeon 610M) instalou e roda o Catalina assim."""
+    """Video safety net: without a GPU driver, macOS draws on the screen that the firmware left ready (GOP).
+    It is not a block: the reference machine (Radeon 610M) installed and runs Catalina this way."""
     plan["fb_only"] = True
-    plan["video"] = {"modo": "basico", "confianca": "sem-driver", "motivo": reason}
-    plan["notes"].append("Vídeo: %s O sistema sobe em vídeo básico (rede de segurança) e pode ser usado assim." % reason)
+    plan["video"] = {"mode": "basic", "confidence": "no-driver", "reason": reason}
+    plan["notes"].append("Video: %s The system starts on basic video (safety net) and can be used that way." % reason)
     plan["degraded"] += BASIC_VIDEO_LIMITS
-    return "framebuffer UEFI/GOP sem aceleração (%s)" % reason.split(":")[0]
+    return "framebuffer UEFI/GOP without acceleration (%s)" % reason.split(":")[0]
 
 
 def analyze(profile, opts=None):
@@ -926,14 +926,14 @@ def analyze(profile, opts=None):
             "raw_ssdt": {}, "acpi_patches": [], "i2c": []}
 
     def state(component, kind, text):
-        if [component, kind, text] not in plan["status"]:  # várias placas iguais viram uma linha só
+        if [component, kind, text] not in plan["status"]:  # several identical cards become a single line
             plan["status"].append([component, kind, text])
 
     laptop = profile.get("chassis", 0) in LAPTOP_CHASSIS
     plan["laptop"] = laptop
     pci = profile.get("pci", [])
     if cpu.get("hypervisor"):
-        plan["warnings"].append("O perfil foi coletado dentro de uma VM; ele descreve a VM, não o hardware real.")
+        plan["warnings"].append("The profile was collected inside a VM; it describes the VM, not the real hardware.")
 
     gpus = [d for d in pci if d["class"].startswith("03")]
     vendor = cpu["vendor"]
@@ -952,47 +952,47 @@ def analyze(profile, opts=None):
 
     os_min, os_max = 10.13, 15.0
     info = None
-    known = list(INTEL) + ["amd"]  # na ordem das gerações
+    known = list(INTEL) + ["amd"]  # in the order of the generations
     key = intel_platform(cpu) if vendor == "GenuineIntel" else ("amd" if vendor == "AuthenticAMD" else None)
     forced = opts["platform"]
     if forced and forced not in known:
-        raise SystemExit("--platform '%s' não existe. Plataformas conhecidas: %s" % (forced, ", ".join(known)))
+        raise SystemExit("--platform '%s' does not exist. Known platforms: %s" % (forced, ", ".join(known)))
     if forced and forced != key:
-        # Tentativa pedida por quem gera: as regras são as documentadas para a plataforma escolhida, não para esta CPU
+        # Attempt requested by whoever generates: the rules are the documented ones for the chosen platform, not for this CPU
         key = forced
         plan["platform_forced"] = True
-        state("Processador", "sem_registro",
-              "%s: sem regra própria no gerador. Tentativa com as regras de \"%s\", por escolha de quem gera; "
-              "não há registro de que sirvam para esta CPU." % (cpu["name"], INTEL[key]["name"] if key in INTEL else "AMD Ryzen"))
+        state("Processor", "no_record",
+              "%s: no rule of its own in the generator. Attempt with the rules of \"%s\", chosen by whoever generates; "
+              "there is no record that they fit this CPU." % (cpu["name"], INTEL[key]["name"] if key in INTEL else "AMD Ryzen"))
     elif key in INTEL:
-        state("Processador", "ok", "%s: %s, com guia próprio na Dortania." % (cpu["name"], INTEL[key]["name"]))
+        state("Processor", "ok", "%s: %s, with its own Dortania guide." % (cpu["name"], INTEL[key]["name"]))
     elif key == "amd":
-        # AMD Vanilla (README): famílias 15h (Bulldozer), 16h (Jaguar), 17h e 19h (Zen)
+        # AMD Vanilla (README): families 15h (Bulldozer), 16h (Jaguar), 17h and 19h (Zen)
         if cpu["family"] in (23, 25):
-            state("Processador", "ajuste", "%s: família %xh, entra com os patches de kernel do AMD Vanilla."
+            state("Processor", "adjustment", "%s: family %xh, runs with the AMD Vanilla kernel patches."
                   % (cpu["name"], cpu["family"]))
         elif cpu["family"] in (21, 22):
-            os_max = 12.0  # Dortania AMD/fx.md: do 10.13 ao macOS 12
-            plan["booter"] = "B"  # Booter/Quirks do guia FX (EnableWriteUnprotector e SetupVirtualMap ligados)
-            plan["notes"].append("AMD família %Xh (FX/Jaguar): mesmos patches do AMD Vanilla; o guia vai do macOS 10.13 ao 12 e usa os "
-                                 "quirks de Booter do conjunto B (aqui o --booter A também vira B)." % cpu["family"])
-            state("Processador", "ajuste", "%s: família %Xh (FX/Jaguar). Patches do AMD Vanilla, limite até o macOS 12 (guia AMD FX/Jaguar) "
-                  "e quirks de Booter do conjunto B." % (cpu["name"], cpu["family"]))
+            os_max = 12.0  # Dortania AMD/fx.md: from 10.13 to macOS 12
+            plan["booter"] = "B"  # Booter/Quirks of the FX guide (EnableWriteUnprotector and SetupVirtualMap on)
+            plan["notes"].append("AMD family %Xh (FX/Jaguar): same AMD Vanilla patches; the guide goes from macOS 10.13 to 12 and uses the "
+                                 "Booter quirks of set B (here --booter A also becomes B)." % cpu["family"])
+            state("Processor", "adjustment", "%s: family %Xh (FX/Jaguar). AMD Vanilla patches, limit at macOS 12 (AMD FX/Jaguar guide) "
+                  "and Booter quirks of set B." % (cpu["name"], cpu["family"]))
         else:
-            plan["unknown"].append("CPU AMD família %Xh" % cpu["family"])
-            state("Processador", "sem_registro", "%s: família %Xh, fora da lista do AMD Vanilla (15h, 16h, 17h, 19h). "
-                  "O gerador usa as regras de Ryzen como tentativa." % (cpu["name"], cpu["family"]))
+            plan["unknown"].append("AMD CPU family %Xh" % cpu["family"])
+            state("Processor", "no_record", "%s: family %Xh, outside the AMD Vanilla list (15h, 16h, 17h, 19h). "
+                  "The generator uses the Ryzen rules as an attempt." % (cpu["name"], cpu["family"]))
     else:
         plan["platform_needed"] = True
         other = INTEL_OTHER.get(cpu["model"]) if vendor == "GenuineIntel" and cpu["family"] == 6 else None
         if other:
-            detail = "CPU Intel %s (família %d, modelo %d): %s." % (other[0], cpu["family"], cpu["model"], other[1])
+            detail = "Intel CPU %s (family %d, model %d): %s." % (other[0], cpu["family"], cpu["model"], other[1])
         else:
-            detail = "%s (%s, família %d, modelo %d)." % (cpu["name"], vendor or "fabricante não informado", cpu["family"], cpu["model"])
-        state("Processador", "sem_registro",
-              "%s O gerador ainda só tem as tabelas da 3ª à 10ª geração Intel e AMD; isso não diz que o macOS não roda nela. "
-              "Caminhos: tentar com as regras da plataforma conhecida mais parecida (--platform), usar uma EFI própria, "
-              "ou enviar este perfil ao projeto para a regra ser criada." % detail)
+            detail = "%s (%s, family %d, model %d)." % (cpu["name"], vendor or "vendor not given", cpu["family"], cpu["model"])
+        state("Processor", "no_record",
+              "%s The generator only has the tables from the 3rd to the 10th Intel generation and AMD; this does not say that macOS does not run on it. "
+              "Ways: try with the rules of the most similar known platform (--platform), use your own EFI, "
+              "or send this profile to the project so that the rule is created." % detail)
 
     if key in INTEL:
         info = INTEL[key]
@@ -1000,31 +1000,31 @@ def analyze(profile, opts=None):
         os_min, os_max = info["min"], info["max"]
     elif key == "amd":
         fx = (not plan.get("platform_forced")) and cpu["family"] in (21, 22)
-        plan["platform"] = "AMD %s (família %Xh)" % ("FX/Jaguar" if fx else "Ryzen", cpu["family"])
-        plan["warnings"].append("AMD usa os patches de kernel do AMD Vanilla. Diferenças conhecidas (Dortania): máquinas "
-                                "virtuais que dependem do AppleHV não funcionam e alguns apps feitos só para Intel "
-                                "(Adobe, Intel MKL) pedem o AMDFriend.")
+        plan["platform"] = "AMD %s (family %Xh)" % ("FX/Jaguar" if fx else "Ryzen", cpu["family"])
+        plan["warnings"].append("AMD uses the AMD Vanilla kernel patches. Known differences (Dortania): virtual "
+                                "machines that depend on AppleHV do not work and some apps made only for Intel "
+                                "(Adobe, Intel MKL) need AMDFriend.")
     if vendor == "GenuineIntel" and cpu["family"] == 6 and cpu["model"] == 167:
-        # Dortania (macos-limits, tabela de CPUs Intel): "Rocket Lake - Requires Comet Lake CPUID" (CPUID 0x0A0671 / 55060A00)
-        plan["notes"].append("Rocket Lake: a Dortania indica apresentar a CPU ao macOS com o CPUID do Comet Lake. "
-                             "O gerador ainda não aplica esse ajuste; sem ele o boot pode parar cedo.")
+        # Dortania (macos-limits, Intel CPU table): "Rocket Lake - Requires Comet Lake CPUID" (CPUID 0x0A0671 / 55060A00)
+        plan["notes"].append("Rocket Lake: Dortania recommends presenting the CPU to macOS with the Comet Lake CPUID. "
+                             "The generator does not apply that adjustment yet; without it the boot may stop early.")
     plan["key"] = key
     plan["platforms"] = [[name, INTEL[name]["name"]] for name in INTEL] + [["amd", "AMD Ryzen (17h/19h)"]]
     if not cpu.get("sse4_2"):
-        # Dortania (macos-limits): SSE4.2 é exigido do 10.14 em diante; com SSE4.1 há o telemetrap.kext
+        # Dortania (macos-limits): SSE4.2 is required from 10.14 on; with SSE4.1 there is telemetrap.kext
         os_max = min(os_max, 10.13)
-        state("Processador", "ajuste", "Sem SSE4.2: as regras deste gerador vão até o macOS 10.13. Do 10.14 em diante a "
-              "Dortania indica o telemetrap.kext (para CPUs com SSE4.1), que o gerador ainda não inclui.")
+        state("Processor", "adjustment", "No SSE4.2: the rules of this generator go up to macOS 10.13. From 10.14 on "
+              "Dortania recommends telemetrap.kext (for CPUs with SSE4.1), which the generator does not include yet.")
     cpu_range = (os_min, os_max)
 
-    # Gráficos
+    # Graphics
     gfx = None
     if nvidia and igpu:
-        plan["warnings"].append("GPU NVIDIA sem driver no macOS moderno: será desligada com -wegnoegpu. "
-                                "Kepler em macOS antigo não é automatizado aqui.")
+        plan["warnings"].append("NVIDIA GPU without a driver on modern macOS: it will be turned off with -wegnoegpu. "
+                                "Kepler on an old macOS is not automated here.")
     elif nvidia:
-        plan["warnings"].append("GPU NVIDIA sem driver no macOS moderno e sem iGPU Intel ativa: vídeo básico, com nv_disable=1 "
-                                "(argumento do próprio macOS). Kepler em macOS antigo não é automatizado aqui.")
+        plan["warnings"].append("NVIDIA GPU without a driver on modern macOS and no active Intel iGPU: basic video, with nv_disable=1 "
+                                "(an argument of macOS itself). Kepler on an old macOS is not automated here.")
     for dev in unsupported_amd:
         plan["unknown"].append("GPU AMD %s:%s" % (dev["vendor"], dev["device"]))
     if amd_d:
@@ -1038,68 +1038,68 @@ def analyze(profile, opts=None):
         plan["kexts"].append("WhateverGreen")
         path = "PciRoot(0x0)/Pci(0x2,0x0)"
         if amd_d:
-            gfx = "iGPU em modo headless + dGPU AMD"
+            gfx = "iGPU in headless mode + AMD dGPU"
             if info["headless"]:
                 plan["props"][path] = {"AAPL,ig-platform-id": bytes.fromhex(info["headless"])}
             else:
-                plan["warnings"].append("Sem framebuffer headless conhecido nesta geração: desligue a iGPU na BIOS.")
+                plan["warnings"].append("No known headless framebuffer for this generation: turn the iGPU off in the BIOS.")
         else:
-            gfx = "iGPU Intel como vídeo principal"
+            gfx = "Intel iGPU as the main video"
             source = info["lfb"] if laptop else info["fb"]
             plan["props"][path] = dict(source)
             if laptop and igpu["device"] in ("3ea0", "9b41"):
                 plan["props"][path]["AAPL,ig-platform-id"] = bytes.fromhex("00009B3E")
             if laptop and igpu["device"] == "5917":
                 plan["props"][path]["AAPL,ig-platform-id"] = bytes.fromhex("0000C087")
-                # Dortania, config-laptop.plist/kaby-lake: toda UHD 620 de Kaby Lake-R pede este device-id
+                # Dortania, config-laptop.plist/kaby-lake: every Kaby Lake-R UHD 620 needs this device-id
                 plan["props"][path]["device-id"] = bytes.fromhex("16590000")
             if igpu["device"] in ("9bc8", "9b41") or (laptop and igpu["device"] == "3ea0"):
-                # 3ea0: Dortania, config-laptop.plist/coffee-lake: UHD 620 em CPU Coffee/Whiskey Lake exige 9B3E0000
+                # 3ea0: Dortania, config-laptop.plist/coffee-lake: UHD 620 on a Coffee/Whiskey Lake CPU requires 9B3E0000
                 plan["props"][path]["device-id"] = bytes.fromhex("9B3E0000")
             if igpu["device"] in ("3e93", "9ba8", "9bc5"):
-                plan["warnings"].append("iGPU %s pode exigir spoof específico; conferir vídeo no primeiro boot." % igpu["device"])
+                plan["warnings"].append("iGPU %s may require a specific spoof; check the video on the first boot." % igpu["device"])
             if nvidia or unsupported_amd:
                 plan["boot_args"].append("-wegnoegpu")
-        plan["bios"].append("DVMT Pre-Allocated em 64 MB (se o boot gráfico falhar)")
+        plan["bios"].append("DVMT Pre-Allocated at 64 MB (if the graphical boot fails)")
         doubt = (not amd_d) and igpu["device"] in ("3e93", "9ba8", "9bc5")
-        plan["video"] = {"modo": "driver", "confianca": "incerta" if doubt else "alta", "motivo": gfx}
+        plan["video"] = {"mode": "driver", "confidence": "uncertain" if doubt else "high", "reason": gfx}
     elif amd_d:
         plan["kexts"].append("WhateverGreen")
-        gfx = "dGPU AMD como vídeo principal"
-        plan["video"] = {"modo": "driver", "confianca": "alta", "motivo": gfx}
+        gfx = "AMD dGPU as the main video"
+        plan["video"] = {"mode": "driver", "confidence": "high", "reason": gfx}
     elif apu is not None:
         name = "APU Radeon %s" % apu["device"]
         if apu["device"] in AMD_VEGA_APU:
-            # A aceleração das APUs Vega existe num kext de terceiros cuja licença proíbe uso com IA: este gerador não o usa.
-            gfx = basic_video(plan, name + " (Vega): a aceleração depende de um kext de terceiros que este gerador não usa.")
+            # Acceleration of the Vega APUs exists in a third-party kext whose license forbids use with AI: this generator does not use it.
+            gfx = basic_video(plan, name + " (Vega): acceleration depends on a third-party kext that this generator does not use.")
         else:
-            # Nenhum kext da Apple casa com este device-id: o macOS fica no framebuffer do firmware (GOP).
-            # Não se injeta WhateverGreen nem device-id falso: um spoof faria um driver errado tentar assumir a GPU.
-            gfx = basic_video(plan, name + " sem driver: iGPU AMD (RDNA móvel) que a Apple nunca usou.")
+            # No Apple kext matches this device-id: macOS stays on the firmware framebuffer (GOP).
+            # Neither WhateverGreen nor a fake device-id is injected: a spoof would make a wrong driver try to take over the GPU.
+            gfx = basic_video(plan, name + " has no driver: AMD iGPU (mobile RDNA) that Apple never used.")
     if gfx is None:
-        seen_gpus = ", ".join("%s:%s" % (d["vendor"], d["device"]) for d in gpus) or "nenhuma placa de vídeo no perfil"
+        seen_gpus = ", ".join("%s:%s" % (d["vendor"], d["device"]) for d in gpus) or "no graphics card in the profile"
         if nvidia:
             plan["boot_args"].append("nv_disable=1")
-        gfx = basic_video(plan, "GPU sem driver conhecido por este gerador: %s." % seen_gpus)
+        gfx = basic_video(plan, "GPU without a driver known to this generator: %s." % seen_gpus)
     plan["graphics"] = gfx
     video = plan.get("video") or {}
-    if video.get("modo") == "basico":
-        state("Vídeo", "sem_driver" if apu is not None else "sem_registro",
-              "%s Alternativa que o gerador já usa: vídeo básico pelo firmware, sem aceleração.%s"
-              % (video["motivo"], " Foi assim que a máquina de referência do projeto (Radeon 610M) instalou e roda o Catalina."
+    if video.get("mode") == "basic":
+        state("Video", "no_driver" if apu is not None else "no_record",
+              "%s Alternative that the generator already uses: basic video from the firmware, without acceleration.%s"
+              % (video["reason"], " This is how the project's reference machine (Radeon 610M) installed and runs Catalina."
                  if apu is not None and apu["device"] == "1506" else ""))
-        plan["minimum"].append("vídeo básico pelo firmware")
+        plan["minimum"].append("basic video from the firmware")
     elif amd_d and not (igpu and info):
-        state("Vídeo", "ok", "%s (%s:%s): driver da Apple a partir do macOS %s."
+        state("Video", "ok", "%s (%s:%s): Apple driver from macOS %s on."
               % (plan["gpu"], amd_d[0]["vendor"], amd_d[0]["device"], AMD_DGPU[amd_d[0]["device"]][1]))
     else:
-        state("Vídeo", "ajuste", "%s: driver da Apple com o framebuffer (ig-platform-id) da plataforma." % gfx)
-    if plan.get("platform_forced") and video.get("modo") == "driver":
-        video["confianca"] = "incerta"  # regras de outra plataforma: o vídeo é tentativa
+        state("Video", "adjustment", "%s: Apple driver with the framebuffer (ig-platform-id) of the platform." % gfx)
+    if plan.get("platform_forced") and video.get("mode") == "driver":
+        video["confidence"] = "uncertain"  # rules of another platform: the video is an attempt
     for dev in nvidia:
-        if video.get("modo") != "basico":
-            state("Segunda GPU", "sem_registro", "NVIDIA %s:%s: o gerador ainda não tem regra de driver para NVIDIA. "
-                  "Fica desligada (-wegnoegpu) e a outra placa faz o vídeo." % (dev["vendor"], dev["device"]))
+        if video.get("mode") != "basic":
+            state("Second GPU", "no_record", "NVIDIA %s:%s: the generator has no driver rule for NVIDIA yet. "
+                  "It stays off (-wegnoegpu) and the other card does the video." % (dev["vendor"], dev["device"]))
 
     # SMBIOS
     if key == "amd":
@@ -1115,32 +1115,32 @@ def analyze(profile, opts=None):
         lpc = next((d for d in pci if d["addr"].endswith("00:1f.0")), None)
         if key == "coffee" and not laptop and lpc and lpc["device"] in PCH300:
             plan["ssdt"] += ["SSDT-AWAC", "SSDT-PMC"]
-            plan["notes"].append("Chipset %s: AWAC e PMC incluídos." % PCH300[lpc["device"]])
+            plan["notes"].append("Chipset %s: AWAC and PMC included." % PCH300[lpc["device"]])
         if key == "coffee" and laptop:
             plan["ssdt"].append("SSDT-AWAC")
         if key == "comet" and not laptop and "ASUS" in (profile.get("vendor", "") + profile.get("board", "")).upper():
             plan["ssdt"].append("SSDT-RHUB")
-            plan["notes"].append("Placa Asus série 400: SSDT-RHUB incluído.")
+            plan["notes"].append("Asus 400-series board: SSDT-RHUB included.")
     elif key == "amd":
         plan["ssdt"] = ["SSDT-EC-USBX-LAPTOP" if laptop else "SSDT-EC-USBX-DESKTOP"]
-        # Firmware que declara as CPUs como Device(ACPI0007) em vez de Processor(): o macOS não as enxerga (caso B550/A520
-        # da Dortania). No sysfs, Processor() aparece como LNXCPU e Device() como ACPI0007.
+        # Firmware that declares the CPUs as Device(ACPI0007) instead of Processor(): macOS does not see them (Dortania's B550/A520
+        # case). In sysfs, Processor() shows up as LNXCPU and Device() as ACPI0007.
         acpi = profile.get("acpi")
         if acpi is None:
-            plan["needs"].append("Perfil sem dados ACPI (collect antigo): recolete para decidir se precisa de SSDT-CPUR.")
+            plan["needs"].append("Profile without ACPI data (old collect): collect again to decide whether SSDT-CPUR is needed.")
         else:
             cpus = sorted((d for d in acpi if d["hid"] == "ACPI0007" and d.get("path")),
                           key=lambda d: int(d["uid"]) if d.get("uid", "").isdigit() else 0)
             if cpus and not any(d["hid"] == "LNXCPU" for d in acpi):
                 plan["gen_ssdt"]["SSDT-CPUR-FZ"] = cpur_dsl(cpus)
-                plan["notes"].append("%d CPUs declaradas como Device(ACPI0007): SSDT-CPUR gerado sob medida (precisa do iasl)." % len(cpus))
+                plan["notes"].append("%d CPUs declared as Device(ACPI0007): custom SSDT-CPUR generated (needs iasl)." % len(cpus))
     if opts["xosi"]:
         plan["ssdt"].append("SSDT-XOSI")
-        plan["notes"].append("SSDT-XOSI + rename _OSI -> XOSI em todas as tabelas: o firmware passa a tratar o macOS como Windows. "
-                             "Ajuste amplo; use quando o ajuste por dispositivo não bastar.")
-    plan["warnings"].append("SSDTs pré-compilados assumem nomes comuns de ACPI; em firmware diferente pode ser preciso gerar com SSDTTime.")
+        plan["notes"].append("SSDT-XOSI + rename _OSI -> XOSI  in all the tables: the firmware now treats macOS as Windows. "
+                             "Broad adjustment; use it when the per-device adjustment is not enough.")
+    plan["warnings"].append("Precompiled SSDTs assume common ACPI names; on different firmware they may have to be generated with SSDTTime.")
 
-    # Rede
+    # Network
     wired = False
     wifi = [d for d in pci if d["class"].startswith("0280")]
     rules = net_rules()
@@ -1155,144 +1155,144 @@ def analyze(profile, opts=None):
         else:
             hit = net_lookup(rules, dev["class"], *pair)
             if hit:
-                kind_s = "ok" if hit[0].startswith("nativo") else ("sem_driver" if "sem driver" in hit[0] else "ajuste")
-                state("Rede cabeada", kind_s, "Ethernet %s: %s" % (ident, hit[1]))
+                kind_s = "ok" if hit[0].startswith("native") else ("no_driver" if "no known driver" in hit[0] else "adjustment")
+                state("Wired network", kind_s, "Ethernet %s: %s" % (ident, hit[1]))
             else:
                 plan["unknown"].append("Ethernet %s:%s" % pair)
-                state("Rede cabeada", "sem_registro", "Ethernet %s:%s: fora da tabela de placas do gerador." % pair)
-    wired = net_report(plan, profile) or wired  # placa com driver da própria Apple também conta como rede
+                state("Wired network", "no_record", "Ethernet %s:%s: outside the generator's card table." % pair)
+    wired = net_report(plan, profile) or wired  # a card with Apple's own driver also counts as network
     for dev in wifi:
         hit = net_lookup(rules, dev["class"], dev["vendor"], dev["device"])
         ident = "%s:%s" % (dev["vendor"], dev["device"])
         if hit:
-            kind_s = "ok" if hit[0].startswith("nativo") else ("sem_driver" if "sem driver" in hit[0] else "ajuste")
-            state("Wi-Fi", kind_s, "Wi-Fi %s: %s A instalação não depende dele." % (ident, hit[1]))
+            kind_s = "ok" if hit[0].startswith("native") else ("no_driver" if "no known driver" in hit[0] else "adjustment")
+            state("Wi-Fi", kind_s, "Wi-Fi %s: %s The installation does not depend on it." % (ident, hit[1]))
         else:
-            state("Wi-Fi", "sem_registro", "Wi-Fi %s: o gerador ainda não tem registro para este ID. A instalação não depende dele." % ident)
+            state("Wi-Fi", "no_record", "Wi-Fi %s: the generator has no record for this ID yet. The installation does not depend on it." % ident)
     if wired:
         eth_kexts = [k for k in plan["kexts"] if k in ETH_KEXTS]
         if eth_kexts:
-            state("Rede cabeada", "ok", "Ethernet com kext conhecido: %s." % ", ".join(eth_kexts))
+            state("Wired network", "ok", "Ethernet with a known kext: %s." % ", ".join(eth_kexts))
     if not wired:
-        message = "Sem Ethernet com driver conhecido: o Reinstall macOS baixa da Apple e o recovery precisa de rede"
+        message = "No Ethernet with a known driver: Reinstall macOS downloads from Apple and the recovery needs a network"
         if wifi:
-            message += " (Wi-Fi %s:%s não é coberto aqui)" % (wifi[0]["vendor"], wifi[0]["device"])
-        plan["warnings"].append(message + ". Use adaptador USB-Ethernet compatível ou instalador completo.")
+            message += " (Wi-Fi %s:%s is not covered here)" % (wifi[0]["vendor"], wifi[0]["device"])
+        plan["warnings"].append(message + ". Use a compatible USB-Ethernet adapter or a full installer.")
         plan["no_network"] = True
-        state("Rede cabeada", "sem_driver", "Nenhuma Ethernet com driver conhecido. Alternativa: adaptador USB-Ethernet "
-              "ou celular Android em ancoragem USB (--tether android).")
-        plan["minimum"].append("rede por adaptador USB-Ethernet ou celular Android")
+        state("Wired network", "no_driver", "No Ethernet with a known driver. Alternative: a USB-Ethernet adapter "
+              "or an Android phone with USB tethering (--tether android).")
+        plan["minimum"].append("network through a USB-Ethernet adapter or an Android phone")
         if opts["tether"] == "android":
             plan["kexts"].append("HoRNDIS")
-            plan["notes"].append("HoRNDIS incluído: internet no recovery por USB tethering de Android (não testado em AMD).")
+            plan["notes"].append("HoRNDIS included: internet in the recovery through Android USB tethering (not tested on AMD).")
 
-    # Armazenamento e áudio
+    # Storage and audio
     if any(d["class"].startswith("0108") for d in pci):
         plan["kexts"].append("NVMeFix")
         for dev in pci:
             if dev["class"].startswith("0108") and (dev["vendor"], dev["device"]) in (("144d", "a808"), ("144d", "a809"), ("1344", "5405")):
-                plan["warnings"].append("NVMe %s:%s é conhecido por problemas (PM981/PM991/2200S); instalar no disco externo evita isso." % (dev["vendor"], dev["device"]))
+                plan["warnings"].append("NVMe %s:%s is known for problems (PM981/PM991/2200S); installing to the external disk avoids them." % (dev["vendor"], dev["device"]))
     for dev in pci:
         if dev["class"].startswith("0104") or (dev["vendor"], dev["device"]) == ("8086", "9a0b"):
-            plan["warnings"].append("Controladora de disco %s:%s em modo RAID (ou Intel RST/VMD): o macOS não tem driver para ela e os "
-                                    "discos ligados nela ficam invisíveis. Se for o modo RST/VMD da placa-mãe, mude para AHCI no setup; "
-                                    "se for uma placa RAID, use outro disco. O disco externo não depende disso."
+            plan["warnings"].append("Disk controller %s:%s in RAID mode (or Intel RST/VMD): macOS has no driver for it and the "
+                                    "disks connected to it are invisible. If it is the motherboard's RST/VMD mode, change it to AHCI in the setup; "
+                                    "if it is a RAID card, use another disk. The external disk does not depend on this."
                                     % (dev["vendor"], dev["device"]))
     realtek = [c for c in profile.get("codecs", []) if re.search(r"Realtek|Conexant|IDT|VIA", c)]
     if realtek:
         plan["kexts"].append("AppleALC")
         plan["boot_args"].append("alcid=1")
-        plan["notes"].append("Áudio %s: alcid=1 é o ponto de partida; o layout certo depende da placa." % realtek[0])
-        # O build confere o layout contra o HDAConfigDefault do AppleALC baixado: nem todo codec tem layout 1
+        plan["notes"].append("Audio %s: alcid=1 is the starting point; the right layout depends on the board." % realtek[0])
+        # The build checks the layout against the HDAConfigDefault of the downloaded AppleALC: not every codec has layout 1
         known_cid = next((c["vendor_id"] for c in profile.get("codec_ids", []) if c["name"] == realtek[0]), "")
         named = re.search(r"Realtek ALC(\d{3,4})$", realtek[0])
         if known_cid:
             plan["codec_id"] = int(known_cid, 16)
         elif named:
             plan["codec_id"] = 0x10EC0000 | int(named.group(1), 16)
-        state("Áudio", "ajuste", "%s: AppleALC; o layout certo se descobre testando os que o kext traz." % realtek[0])
+        state("Audio", "adjustment", "%s: AppleALC; the right layout is found by testing the ones that the kext brings." % realtek[0])
     elif any(d["class"].startswith("0403") for d in pci):
-        plan["warnings"].append("Áudio sem codec identificado no perfil; AppleALC não incluído.")
-        state("Áudio", "sem_registro", "Controladora de áudio sem codec identificado no perfil. Alternativa: áudio USB.")
+        plan["warnings"].append("Audio without a codec identified in the profile; AppleALC not included.")
+        state("Audio", "no_record", "Audio controller without a codec identified in the profile. Alternative: USB audio.")
 
-    # Demais kexts, CPU e USB
+    # Other kexts, CPU and USB
     if key != "amd":
         plan["kexts"] += ["SMCProcessor", "SMCSuperIO"]
     if key == "amd":
-        # Dortania (ktext): obrigatório em AMD a partir do 12.3 e inofensivo antes; evita panic ao atualizar o macOS depois
+        # Dortania (ktext): required on AMD from 12.3 on and harmless before; avoids a panic when macOS is updated later
         plan["kexts"].append("AppleMCEReporterDisabler")
     if laptop:
-        # ECEnabler: lê campos do EC com mais de 8 bits, que é o que quase sempre impede a bateria de aparecer
+        # ECEnabler: reads EC fields wider than 8 bits, which is what almost always keeps the battery from showing up
         plan["kexts"] += ["SMCBatteryManager", "ECEnabler", "VoodooPS2Controller"]
-        plan["warnings"].append("Laptop: teclado PS/2 coberto; trackpad I2C, brilho e bateria podem exigir SSDTs próprios.")
+        plan["warnings"].append("Laptop: PS/2 keyboard covered; I2C trackpad, brightness and battery may require SSDTs of their own.")
         inputs = profile.get("input")
         ps2_kbd = inputs is None or any(i["bus"] == "0011" and "keyboard" in i["name"].lower() for i in inputs)
         if not ps2_kbd:
-            plan["warnings"].append("Nenhum teclado PS/2 (i8042) no perfil: o teclado interno pode não funcionar; leve teclado USB.")
-        state("Teclado", "ok" if ps2_kbd else "sem_registro",
-              "Teclado interno PS/2 pelo VoodooPS2." if ps2_kbd else "Nenhum teclado PS/2 no perfil. Alternativa: teclado USB.")
+            plan["warnings"].append("No PS/2 keyboard (i8042) in the profile: the internal keyboard may not work; have a USB keyboard at hand.")
+        state("Keyboard", "ok" if ps2_kbd else "no_record",
+              "Internal PS/2 keyboard through VoodooPS2." if ps2_kbd else "No PS/2 keyboard in the profile. Alternative: a USB keyboard.")
         plan["i2c"] = i2c_devices(profile)
-        found = "; ".join("%s em %s (controladora %s), satélite %s" % (d["hid"], acpi_name(d["path"]),
-                          d["ctrl_hid"] or d["ctrl_pci"] or "não identificada", d["satellite"]) for d in plan["i2c"])
+        found = "; ".join("%s at %s (controller %s), satellite %s" % (d["hid"], acpi_name(d["path"]),
+                          d["ctrl_hid"] or d["ctrl_pci"] or "not identified", d["satellite"]) for d in plan["i2c"])
         if opts["i2c_hid"]:
             plan["kexts"] += ["VoodooI2C"] + sorted({d["satellite"] for d in plan["i2c"]} or {"VoodooI2CHID"})
             if opts["i2c_mode"] != "auto":
-                # boot-arg lido pelo VoodooI2CDeviceNub: ignora a interrupção por GPIO e deixa o satélite consultar o aparelho
+                # boot-arg read by VoodooI2CDeviceNub: ignores the GPIO interrupt and lets the satellite poll the device
                 plan["boot_args"].append("-vi2c-force-polling")
-            plan["notes"].append("Trackpad I2C: %s. VoodooI2C incluído em modo %s." % (found or "nenhum no perfil; VoodooI2CHID por padrão",
-                                 {"polling": "polling (o mais conservador)", "polling-gpio": "polling com o driver de GPIO ativo",
-                                  "auto": "interrupção (GPIO ou APIC, o driver decide)"}[opts["i2c_mode"]]))
+            plan["notes"].append("I2C trackpad: %s. VoodooI2C included in %s mode." % (found or "none in the profile; VoodooI2CHID by default",
+                                 {"polling": "polling (the most conservative)", "polling-gpio": "polling (GPIO driver active)",
+                                  "auto": "interrupt (GPIO or APIC, the driver decides)"}[opts["i2c_mode"]]))
             if plan["i2c"]:
                 i2c_acpi(plan, profile, opts)
         elif plan["i2c"]:
-            plan["notes"].append("Trackpad I2C detectado: %s. Ainda não incluído; gere de novo com --i2c-hid para testar." % found)
+            plan["notes"].append("I2C trackpad detected: %s. Not included yet; generate again with --i2c-hid to test it." % found)
         if plan["i2c"]:
-            state("Trackpad", "ajuste", "Trackpad I2C (%s): %s. Alternativa: mouse USB." % (
-                found, "VoodooI2C incluído" if opts["i2c_hid"] else "VoodooI2C opcional (--i2c-hid)"))
-        plan["minimum"].append("teclado e mouse USB na primeira instalação")
+            state("Trackpad", "adjustment", "I2C trackpad (%s): %s. Alternative: a USB mouse." % (
+                found, "VoodooI2C included" if opts["i2c_hid"] else "VoodooI2C optional (--i2c-hid)"))
+        plan["minimum"].append("USB keyboard and mouse for the first installation")
     for hub_pci in sorted(set(h["pci"] for h in profile.get("usb_hubs", []))):
         ports = sum(int(h["maxchild"] or 0) for h in profile["usb_hubs"] if h["pci"] == hub_pci)
         if ports > 15:
-            plan["warnings"].append("Controladora USB %s tem %d portas (limite do macOS: 15): mapear antes do macOS 11.3+." % (hub_pci, ports))
+            plan["warnings"].append("USB controller %s has %d ports (macOS limit: 15): map them before macOS 11.3+." % (hub_pci, ports))
     plan["notes"] += usb_summary(profile)
     if profile.get("timezone"):
-        plan["notes"].append("Fuso horário do Linux: %s. O macOS instalado começa no fuso da Califórnia; para acertar: "
+        plan["notes"].append("Linux time zone: %s. The installed macOS starts in the California time zone; to set it: "
                              "sudo systemsetup -settimezone %s" % (profile["timezone"], profile["timezone"]))
     if profile.get("rtc_local"):
-        plan["warnings"].append("O relógio da placa está em hora local (costume do Windows). O macOS grava UTC nele: em dual boot a "
-                                "hora de um dos sistemas vai aparecer errada até os dois usarem o mesmo padrão.")
+        plan["warnings"].append("The board clock is in local time (a Windows habit). macOS writes UTC to it: in dual boot the "
+                                "time of one of the systems will look wrong until both use the same standard.")
     if opts["hide_nvme"]:
-        # class-code FFFFFFFF: o IONVMeFamily casa por IOPCIClassMatch e deixa de assumir o disco interno
+        # class-code FFFFFFFF: IONVMeFamily matches by IOPCIClassMatch and stops taking the internal disk
         for dev in pci:
             if dev["class"].startswith("0108"):
                 path = oc_path(dev)
                 if path:
                     plan["props"][path] = {"class-code": bytes.fromhex("FFFFFFFF")}
-                    plan["notes"].append("NVMe interno %s:%s escondido do macOS em %s." % (dev["vendor"], dev["device"], path))
+                    plan["notes"].append("Internal NVMe %s:%s hidden from macOS at %s." % (dev["vendor"], dev["device"], path))
                 else:
-                    plan["refuse"].append("--hide-nvme pedido, mas o perfil não tem a cadeia PCI do NVMe (collect antigo). O gerador "
-                                          "não diz que escondeu o disco interno sem ter como: recolete o perfil ou gere sem --hide-nvme.")
+                    plan["refuse"].append("--hide-nvme requested, but the profile does not have the PCI chain of the NVMe (old collect). The generator "
+                                          "does not say it hid the internal disk when it cannot: collect the profile again or generate without --hide-nvme.")
     if key == "amd":
-        plan["bios"] += ["Desligar Secure Boot e Fast Boot (e CSM, se existir)",
-                         "Se existir: desligar IOMMU e ligar Above 4G Decoding; sem a opção, o boot-arg npci=0x3000 é a alternativa",
-                         "SVM pode ficar ligado; CFG Lock e VT-d não existem em AMD"]
+        plan["bios"] += ["Turn off Secure Boot and Fast Boot (and CSM, if there is one)",
+                         "If present: turn IOMMU off and Above 4G Decoding on; without the option, the boot-arg npci=0x3000 is the alternative",
+                         "SVM can stay on; CFG Lock and VT-d do not exist on AMD"]
     else:
-        plan["bios"] += ["Desligar Secure Boot, Fast Boot e CSM", "Ligar XHCI Hand-off e, se existir, Above 4G Decoding",
-                         "Desligar CFG Lock (se a opção existir)", "Desligar VT-d (o config usa DisableIoMapper como alternativa)"]
+        plan["bios"] += ["Turn off Secure Boot, Fast Boot and CSM", "Turn on XHCI Hand-off and, if present, Above 4G Decoding",
+                         "Turn off CFG Lock (if the option exists)", "Turn off VT-d (the config uses DisableIoMapper as an alternative)"]
     if profile.get("secure_boot"):
-        plan["warnings"].append("Secure Boot está LIGADO nesta máquina: o OpenCore não inicia até desligar no setup.")
+        plan["warnings"].append("Secure Boot is ON on this machine: OpenCore does not start until it is turned off in the setup.")
     if not profile.get("uefi", True):
-        plan["warnings"].append("A máquina coletada está em modo BIOS/CSM: o boot pelo OpenCore precisa de UEFI.")
+        plan["warnings"].append("The collected machine is in BIOS/CSM mode: booting through OpenCore needs UEFI.")
     if cpu.get("avx2") is False:
         os_max = min(os_max, 12.0)
-        plan["notes"].append("Sem AVX2: limite no macOS 12 Monterey.")
+        plan["notes"].append("No AVX2: limit at macOS 12 Monterey.")
     plan["os_min"], plan["os_max"] = os_min, os_max
     plan["oses"] = [row for row in OS_TABLE if os_min <= row[1] <= os_max]
     if not plan["oses"]:
-        # A placa de vídeo pede um macOS mais novo do que as regras da CPU cobrem: vale a faixa da CPU
+        # The graphics card needs a newer macOS than the CPU rules cover: the CPU range applies
         plan["oses"] = [row for row in OS_TABLE if cpu_range[0] <= row[1] <= cpu_range[1]] or [OS_TABLE[0]]
-        state("Vídeo", "ajuste", "A placa tem driver a partir do macOS %s e as regras desta CPU vão até o %s: nas versões "
-              "oferecidas o vídeo pode ficar sem aceleração." % (os_min, cpu_range[1]))
+        state("Video", "adjustment", "The card has a driver from macOS %s on and the rules of this CPU go up to %s: on the versions "
+              "offered the video may stay without acceleration." % (os_min, cpu_range[1]))
         plan["os_min"], plan["os_max"] = plan["oses"][0][1], plan["oses"][-1][1]
     plan["default_os"] = next((r[0] for r in plan["oses"] if r[0] == "catalina"), plan["oses"][-1][0] if plan["oses"] else "")
     seen = []
@@ -1300,12 +1300,12 @@ def analyze(profile, opts=None):
         if kext not in seen:
             seen.append(kext)
     plan["kexts"] = sorted(seen, key=KEXT_ORDER.index)
-    plan["mode"] = "minimo" if plan["minimum"] or plan.get("platform_needed") else "completo"
+    plan["mode"] = "minimal" if plan["minimum"] or plan.get("platform_needed") else "full"
     return plan
 
 
 def net_rules():
-    """NET_TABLE mais as linhas de fzmac_ids.json (se existir ao lado do script); as do arquivo valem primeiro."""
+    """NET_TABLE plus the rows of fzmac_ids.json (if it exists next to the script); the ones in the file come first."""
     extra = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fzmac_ids.json")
     rows = []
     if os.path.isfile(extra):
@@ -1313,19 +1313,19 @@ def net_rules():
             with open(extra, encoding="utf-8") as handle:
                 rows = [tuple(row) for row in json.load(handle) if len(row) == 5]
         except (OSError, ValueError) as error:
-            sys.stderr.write("AVISO: fzmac_ids.json ignorado (%s).\n" % error)
+            sys.stderr.write("WARNING: fzmac_ids.json ignored (%s).\n" % error)
     return rows + NET_TABLE
 
 
 def net_lookup(rules, cls, vendor, device):
     for row_cls, ids, status, text, source in rules:
         if cls.startswith(row_cls) and ("%s:%s" % (vendor, device) in ids.split() or vendor + ":*" in ids.split()):
-            return status, text, FONTES.get(source, source)
+            return status, text, SOURCES.get(source, source)
     return None
 
 
 def net_report(plan, profile):
-    """Uma linha por placa de rede, Wi-Fi e Bluetooth: situação, o que fazer e a fonte. Nada aqui bloqueia."""
+    """One line per network card, Wi-Fi and Bluetooth: state, what to do and the source. Nothing here blocks."""
     rules = net_rules()
     lines = plan.setdefault("components", [])
     native = False
@@ -1335,38 +1335,38 @@ def net_report(plan, profile):
             continue
         ident = "%s:%s" % (dev["vendor"], dev["device"])
         if kind == "Wi-Fi" and ident in RTW88_IDS:
-            plan["rtw88"] = ident  # o build inclui o AirPort_RTW88 e a pilha antiga quando o macOS é o Sonoma ou o Sequoia
+            plan["rtw88"] = ident  # the build includes AirPort_RTW88 and the old stack when the macOS is Sonoma or Sequoia
         kext = next((k for k, ids in ETH_KEXTS.items() if ident in ids), None)
         hit = net_lookup(rules, dev["class"], dev["vendor"], dev["device"])
         if kext:
-            lines.append("%s %s: com kext. %s incluído." % (kind, ident, kext))
+            lines.append("%s %s: has a kext. %s included." % (kind, ident, kext))
         elif hit:
-            lines.append("%s %s: %s. %s [fonte: %s]" % (kind, ident, hit[0], hit[1], hit[2]))
-            native = native or (kind == "Ethernet" and hit[0] == "nativo")
+            lines.append("%s %s: %s. %s [source: %s]" % (kind, ident, hit[0], hit[1], hit[2]))
+            native = native or (kind == "Ethernet" and hit[0] == "native")
         else:
-            lines.append("%s %s: ainda sem registro. Não há driver conhecido nesta tabela; a rede do perfil mínimo é um "
-                         "adaptador USB. Se funcionar ou falhar, conte para a tabela crescer." % (kind, ident))
+            lines.append("%s %s: no record yet. There is no known driver in this table; the network of the minimum profile is a "
+                         "USB adapter. If it works or fails, tell the project so that the table grows." % (kind, ident))
     for dev in profile.get("usb_devices", []):
         vendor = dev.get("id", ":").split(":")[0]
         if dev.get("id") in RTWLANU:
-            lines.append("Wi-Fi USB %s: %s" % (dev["id"], USB_WIFI_TEXT))
+            lines.append("USB Wi-Fi %s: %s" % (dev["id"], USB_WIFI_TEXT))
         elif dev.get("id") in RTKBT_IDS:
             plan["rtkbt"] = dev["id"]
-            lines.append("Bluetooth USB %s (%s): com kext do macOS 12 em diante. RealtekBluetoothFirmware 1.0.2 e BlueToolFixup "
-                         "incluídos pelo gerador. [fonte: %s]" % (dev["id"], "interno" if dev.get("removable") == "fixed"
-                                                                 else "externo", RTKBT_BASE.split("/EFI/")[0]))
+            lines.append("USB Bluetooth %s (%s): with a kext from macOS 12 on. RealtekBluetoothFirmware 1.0.2 and BlueToolFixup "
+                         "included by the generator. [source: %s]" % (dev["id"], "internal" if dev.get("removable") == "fixed"
+                                                                 else "external", RTKBT_BASE.split("/EFI/")[0]))
         elif vendor in USB_BT and (vendor in ("8087", "0a12") or "bluetooth" in dev.get("product", "").lower()):
-            lines.append("Bluetooth USB %s (%s): %s. %s" % (dev["id"], "interno" if dev.get("removable") == "fixed" else "externo",
+            lines.append("USB Bluetooth %s (%s): %s. %s" % (dev["id"], "internal" if dev.get("removable") == "fixed" else "external",
                                                            USB_BT[vendor][0], USB_BT[vendor][1]))
         elif "bluetooth" in dev.get("product", "").lower():
-            lines.append("Bluetooth USB %s: ainda sem registro." % dev["id"])
-    plan["components"] = ["%s%s" % (line, " (%d iguais)" % lines.count(line) if lines.count(line) > 1 else "")
+            lines.append("USB Bluetooth %s: no record yet." % dev["id"])
+    plan["components"] = ["%s%s" % (line, " (%d identical)" % lines.count(line) if lines.count(line) > 1 else "")
                           for index, line in enumerate(lines) if line not in lines[:index]]
     return native
 
 
 def net_verify(plan, profile, kexts_dir):
-    """No build: confere cada placa contra o IOPCIMatch do kext de rede que foi baixado (a tabela é só um retrato)."""
+    """In the build: checks each card against the IOPCIMatch of the network kext that was downloaded (the table is only a snapshot)."""
     for kext in ETH_KEXTS:
         plist = os.path.join(kexts_dir, kext + ".kext", "Contents", "Info.plist")
         if kext not in plan["kexts"] or not os.path.isfile(plist):
@@ -1381,49 +1381,49 @@ def net_verify(plan, profile, kexts_dir):
         for dev in profile.get("pci", []):
             ident = "%s:%s" % (dev["vendor"], dev["device"])
             if dev["class"].startswith("0200") and ident in ETH_KEXTS[kext] and ident not in ids:
-                print("  AVISO: %s %s não lista %s no Info.plist; a placa pode ficar sem driver." % (kext, info.get("CFBundleVersion", "?"), ident))
+                print("  WARNING: %s %s does not list %s in its Info.plist; the card may be left without a driver." % (kext, info.get("CFBundleVersion", "?"), ident))
 
 
 def print_plan(profile, plan):
-    print("  Máquina:   %s %s" % (profile.get("vendor", ""), profile.get("product", "")))
-    print("  CPU:       %s (%d núcleos)" % (plan["cpu_name"], profile["cpu"]["cores"]))
-    print("  Plataforma: %s  |  %s" % (plan.get("platform", "ainda sem regra no gerador"), "laptop" if plan["laptop"] else "desktop"))
-    print("  Vídeo:     %s" % plan["graphics"])
+    print("  Machine:   %s %s" % (profile.get("vendor", ""), profile.get("product", "")))
+    print("  CPU:       %s (%d cores)" % (plan["cpu_name"], profile["cpu"]["cores"]))
+    print("  Platform:  %s  |  %s" % (plan.get("platform", "no rule in the generator yet"), "laptop" if plan["laptop"] else "desktop"))
+    print("  Video:     %s" % plan["graphics"])
     print("  SMBIOS:    %s" % plan.get("smbios", "-"))
-    print("  macOS:     %s" % (", ".join(r[2] for r in plan["oses"]) or "nenhum"))
+    print("  macOS:     %s" % (", ".join(r[2] for r in plan["oses"]) or "none"))
     print("  Kexts:     %s" % ", ".join(plan["kexts"]))
     print("  SSDTs:     %s" % ", ".join(plan["ssdt"] + sorted(plan.get("raw_ssdt", {})) or ["-"]))
     print("  boot-args: %s" % " ".join(plan["boot_args"]))
     for item in plan.get("components", []):
-        print("  Componente: %s" % item)
-    print("  Situação por componente:")
+        print("  Component: %s" % item)
+    print("  State per component:")
     width = max(len(text) for text in STATES.values())
     for component, kind, text in plan["status"]:
         print("    [%s] %s: %s" % (STATES[kind].ljust(width), component, text))
-    for title, key in (("Observação", "notes"), ("Atenção", "warnings"), ("Fora das tabelas", "unknown"),
-                       ("Limite do vídeo básico", "degraded"), ("Falta coletar", "needs"), ("Proteção de dados", "refuse")):
+    for title, key in (("Note", "notes"), ("Attention", "warnings"), ("Outside the tables", "unknown"),
+                       ("Limit of basic video", "degraded"), ("Still to collect", "needs"), ("Data protection", "refuse")):
         for item in plan[key]:
             print("  %s: %s" % (title, item))
     if plan["bios"]:
-        print("  BIOS antes de bootar:")
+        print("  BIOS before booting:")
         for item in plan["bios"]:
             print("    - %s" % item)
-    print("  Perfil mínimo, sempre disponível: %s." % MINIMUM)
+    print("  Minimum profile, always available: %s." % MINIMUM)
     if plan.get("platform_needed"):
-        print("  Dá para tentar: sim. Falta uma escolha: --platform com a plataforma conhecida mais parecida (%s),"
+        print("  Can it be tried: yes. One choice is missing: --platform with the most similar known platform (%s),"
               % ", ".join(name for name, _ in plan["platforms"]))
-        print("                  uma EFI própria, ou enviar este perfil ao projeto.")
-    elif any(c == "Processador" and k == "sem_registro" for c, k, _ in plan["status"]):
-        print("  Dá para tentar: sim, como tentativa. O processador ainda não tem registro; o gerador usa as regras mais próximas%s."
-              % ("" if not plan["minimum"] else " e o perfil mínimo: " + "; ".join(plan["minimum"])))
+        print("                  your own EFI, or sending this profile to the project.")
+    elif any(c == "Processor" and k == "no_record" for c, k, _ in plan["status"]):
+        print("  Can it be tried: yes, as an attempt. The processor has no record yet; the generator uses the closest rules%s."
+              % ("" if not plan["minimum"] else " and the minimum profile: " + "; ".join(plan["minimum"])))
     elif plan["minimum"]:
-        print("  Dá para tentar: sim. O gerador usa o que tem driver e cobre o resto com o perfil mínimo: %s."
+        print("  Can it be tried: yes. The generator uses what has a driver and covers the rest with the minimum profile: %s."
               % "; ".join(plan["minimum"]))
     else:
-        print("  Dá para tentar: sim. Todos os componentes principais têm caminho conhecido.")
+        print("  Can it be tried: yes. All the main components have a known way.")
 
 
-# ---------------------------------------------------------------- componentes
+# ---------------------------------------------------------------- components
 def sha256(path):
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
@@ -1444,12 +1444,12 @@ def http_get(url, timeout=60):
         return response.geturl(), response.read()
 
 
-# Driver de HFS+ (usado para ler a imagem do recovery). "open" = OpenHfsPlus.efi, que vem no OpenCore.
-# "apple" = HfsPlus.efi da Apple, baixado do repositório OcBinaryData do Acidanthera; o guia Dortania o lista
-# como obrigatório (ktext.md). Medido em máquina virtual em 13/11/2026 com o recovery do Catalina: a leitura do
-# kernel levou 3 s com o da Apple; no hardware real, com o OpenHfsPlus, levou 212 s.
+# HFS+ driver (used to read the recovery image). "open" = OpenHfsPlus.efi, which comes with OpenCore.
+# "apple" = Apple's HfsPlus.efi, downloaded from Acidanthera's OcBinaryData repository; the Dortania guide lists it
+# as required (ktext.md). Measured in a virtual machine on 2026-11-13 with the Catalina recovery: reading the
+# kernel took 3 s with Apple's; on the real hardware, with OpenHfsPlus, it took 212 s.
 HFSPLUS_URL = "https://github.com/acidanthera/OcBinaryData/raw/master/Drivers/HfsPlus.efi"
-HFSPLUS_SHA256 = "a55b5fff36578864ba6792c4c6369c71f6f35b61dd5a853ddf8583cd36c31d8f"  # conferido em 13/11/2026
+HFSPLUS_SHA256 = "a55b5fff36578864ba6792c4c6369c71f6f35b61dd5a853ddf8583cd36c31d8f"  # checked on 2026-11-13
 
 
 def driver_names(opts):
@@ -1457,7 +1457,7 @@ def driver_names(opts):
 
 
 def fetch(url, dest, ttl=None):
-    """ttl=None: arquivo versionado pelo nome (zip de release), vale para sempre. Com ttl: conteúdo que muda na mesma URL."""
+    """ttl=None: file versioned by its name (release zip), valid forever. With ttl: content that changes at the same URL."""
     if fresh(dest, ttl):
         return dest
     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -1465,17 +1465,17 @@ def fetch(url, dest, ttl=None):
         request = urllib.request.Request(url, headers=UA)
         with urllib.request.urlopen(request, timeout=120) as response, open(dest + ".part", "wb") as out:
             shutil.copyfileobj(response, out)
-    except OSError as error:  # URLError, timeout e afins
+    except OSError as error:  # URLError, timeout and similar
         if fresh(dest, None):
-            print("  AVISO: sem rede para atualizar %s (%s); usando a cópia em cache." % (os.path.basename(dest), error))
+            print("  WARNING: no network to update %s (%s); using the cached copy." % (os.path.basename(dest), error))
             return dest
-        raise SystemExit("download falhou: %s (%s)" % (url, error))
+        raise SystemExit("download failed: %s (%s)" % (url, error))
     os.replace(dest + ".part", dest)
     return dest
 
 
 def release_info(repo):
-    """Última release: API do GitHub e, se ela negar (60 req/h por IP sem token), as páginas públicas de release."""
+    """Latest release: GitHub API and, if it refuses (60 req/h per IP without a token), the public release pages."""
     try:
         data = json.loads(http_get("https://api.github.com/repos/%s/releases/latest" % repo)[1])
         return {"tag_name": data["tag_name"],
@@ -1484,8 +1484,8 @@ def release_info(repo):
         final = http_get("https://github.com/%s/releases/latest" % repo)[0]
         match = re.search(r"github\.com/([^/]+/[^/]+)/releases/tag/([^/?#]+)", final)
         if not match:
-            raise SystemExit("não achei a última release de %s" % repo)
-        real, tag = match.groups()  # o repositório pode ter sido renomeado: vale o destino do redirect
+            raise SystemExit("could not find the latest release of %s" % repo)
+        real, tag = match.groups()  # the repository may have been renamed: the redirect target counts
         html = http_get("https://github.com/%s/releases/expanded_assets/%s" % (real, tag))[1].decode(errors="replace")
         names = re.findall(r'href="/%s/releases/download/%s/([^"]+)"' % (re.escape(real), re.escape(tag)), html)
         return {"tag_name": tag, "assets": [{"name": n, "browser_download_url": "https://github.com/%s/releases/download/%s/%s"
@@ -1502,8 +1502,8 @@ def latest_asset(repo, pattern, cache, debug=False):
                 json.dump(data, out)
         except (OSError, SystemExit) as error:
             if not fresh(tag_file, None):
-                raise SystemExit("sem dados da release de %s: %s" % (repo, error))
-            print("  AVISO: não deu para consultar %s; usando a release em cache." % repo)
+                raise SystemExit("no data for the release of %s: %s" % (repo, error))
+            print("  WARNING: could not query %s; using the cached release." % repo)
     with open(tag_file) as handle:
         data = json.load(handle)
     for asset in data["assets"]:
@@ -1513,7 +1513,7 @@ def latest_asset(repo, pattern, cache, debug=False):
                 name = name.replace("RELEASE", "DEBUG")
                 return data["tag_name"], asset["browser_download_url"].replace("RELEASE", "DEBUG"), name
             return data["tag_name"], asset["browser_download_url"], name
-    raise SystemExit("release de %s sem asset '%s'" % (repo, pattern))
+    raise SystemExit("release of %s without asset '%s'" % (repo, pattern))
 
 
 def extract(zip_path, dest):
@@ -1531,7 +1531,7 @@ def get_opencore(cache, debug=False):
 def find_kext(root, name):
     hits = [p for p in glob.glob(os.path.join(root, "**", name), recursive=True) if "/Debug/" not in p and "/__MACOSX" not in p]
     if not hits:
-        raise SystemExit("%s não encontrado em %s" % (name, root))
+        raise SystemExit("%s not found in %s" % (name, root))
     return sorted(hits, key=len)[0]
 
 
@@ -1550,7 +1550,7 @@ def copy_kexts(plan, kexts_dir, cache):
         if kext in plan["kexts"]:
             zip_path = fetch(url, os.path.join(cache, kext + ".zip"))
             if sha256(zip_path) != digest:
-                raise SystemExit("%s: SHA-256 diferente do esperado; download recusado." % kext)
+                raise SystemExit("%s: SHA-256 different from the expected one; download refused." % kext)
             root = extract(zip_path, os.path.join(cache, "k-" + kext))
             shutil.copytree(find_kext(root, kext + ".kext"), os.path.join(kexts_dir, kext + ".kext"))
             done[kext] = "sha256:" + digest[:16]
@@ -1558,35 +1558,35 @@ def copy_kexts(plan, kexts_dir, cache):
 
 
 def realtek_wireless(plan, version):
-    """Wi-Fi AirPort_RTW88 e Bluetooth RealtekBluetoothFirmware só nas versões que os drivers cobrem."""
+    """AirPort_RTW88 Wi-Fi and RealtekBluetoothFirmware Bluetooth only on the versions that the drivers cover."""
     added = []
     if plan.get("rtw88") and version >= RTW88_MIN_OS:
         added += RTW88_KEXTS
     elif plan.get("rtw88"):
-        plan["notes"].append("Wi-Fi %s: o AirPort_RTW88 pede o Sonoma 14.4 ou mais novo; neste macOS fica de fora." % plan["rtw88"])
+        plan["notes"].append("Wi-Fi %s: AirPort_RTW88 needs Sonoma 14.4 or newer; it is left out on this macOS." % plan["rtw88"])
     if plan.get("rtkbt") and version >= RTKBT_MIN_OS:
         added += ["RealtekBluetoothFirmware", "BlueToolFixup"]
     elif plan.get("rtkbt"):
-        plan["notes"].append("Bluetooth %s: o BlueToolFixup pede o macOS 12 ou mais novo; neste macOS fica de fora." % plan["rtkbt"])
+        plan["notes"].append("Bluetooth %s: BlueToolFixup needs macOS 12 or newer; it is left out on this macOS." % plan["rtkbt"])
     if added:
         plan["kexts"] = sorted(set(plan["kexts"]) | set(added), key=KEXT_ORDER.index)
     return added
 
 
 def copy_realtek(plan, kexts_dir, cache, done):
-    """AirPort_RTW88 e a pilha antiga saem da pasta "Sonoma - Tahoe" da release; o Bluetooth, da cópia fixada por SHA-256."""
+    """AirPort_RTW88 and the old stack come from the "Sonoma - Tahoe" folder of the release; Bluetooth, from the copy pinned by SHA-256."""
     if "AirPort_RTW88" in plan["kexts"]:
         tag, url, name = latest_asset(RTW88_REPO, "Airport", cache)
         root = extract(fetch(url, os.path.join(cache, name)), os.path.join(cache, "k-" + name[:-4]))
         sonoma = [d for d in glob.glob(os.path.join(root, "**", "*Sonoma*"), recursive=True)
                   if os.path.isdir(d) and "__MACOSX" not in d]
         if not sonoma:
-            raise SystemExit("release %s de %s sem a pasta do Sonoma em diante" % (tag, RTW88_REPO))
+            raise SystemExit("release %s of %s without the folder for Sonoma and newer" % (tag, RTW88_REPO))
         for kext in RTW88_KEXTS:
             dest = os.path.join(kexts_dir, kext + ".kext")
             shutil.copytree(find_kext(sonoma[0], kext + ".kext"), dest)
             if kext == "IO80211FamilyLegacy":
-                # o AirPortBrcmNIC de dentro é o driver Broadcom: sem uso aqui, e o OpenCore injetaria o PlugIn
+                # the AirPortBrcmNIC inside is the Broadcom driver: not used here, and OpenCore would inject the PlugIn
                 shutil.rmtree(os.path.join(dest, "Contents", "PlugIns"), ignore_errors=True)
             done[kext] = tag
     if "RealtekBluetoothFirmware" in plan["kexts"]:
@@ -1595,7 +1595,7 @@ def copy_realtek(plan, kexts_dir, cache, done):
             path = fetch(RTKBT_BASE + rel, os.path.join(cache, "rtkbt", rel.replace("/", "_")))
             if sha256(path) != digest:
                 os.remove(path)
-                raise SystemExit("RealtekBluetoothFirmware %s: SHA-256 diferente do esperado; download recusado." % rel)
+                raise SystemExit("RealtekBluetoothFirmware %s: SHA-256 different from the expected one; download refused." % rel)
             os.makedirs(os.path.dirname(os.path.join(dest, rel)), exist_ok=True)
             shutil.copy(path, os.path.join(dest, rel))
         os.chmod(os.path.join(dest, "MacOS", "RealtekBluetoothFirmware"), 0o755)
@@ -1604,16 +1604,16 @@ def copy_realtek(plan, kexts_dir, cache, done):
 
 
 def realtek_config(cfg, plan):
-    """Kernel/Block do IOSkywalkFamily do sistema, faixa de kernel da pilha antiga e NVRAM do Bluetooth."""
+    """Kernel/Block of the system IOSkywalkFamily, kernel range of the old stack and Bluetooth NVRAM."""
     if "AirPort_RTW88" in plan["kexts"]:
         names = [k + ".kext" for k in RTW88_KEXTS]
         for entry in cfg["Kernel"]["Add"]:
             if entry["BundlePath"] in names:
                 entry["MinKernel"] = "23.0.0"
-        cfg["Kernel"]["Block"].append({"Arch": "Any", "Comment": "fzmacinstall: pilha Wi-Fi antiga do AirPort_RTW88",
+        cfg["Kernel"]["Block"].append({"Arch": "Any", "Comment": "fzmacinstall: old Wi-Fi stack of AirPort_RTW88",
                                        "Enabled": True, "Identifier": "com.apple.iokit.IOSkywalkFamily",
                                        "MaxKernel": "", "MinKernel": "23.0.0", "Strategy": "Exclude"})
-        # README do AirPort_RTW88 (OPENCORE_GUIDE.txt) e EFI do HarveyYasuo: SecureBootModel Disabled
+        # AirPort_RTW88 README (OPENCORE_GUIDE.txt) and HarveyYasuo's EFI: SecureBootModel Disabled
         cfg["Misc"]["Security"]["SecureBootModel"] = "Disabled"
     if "RealtekBluetoothFirmware" in plan["kexts"]:
         nvram = cfg["NVRAM"]["Add"][APPLE_BOOT_GUID]
@@ -1623,8 +1623,8 @@ def realtek_config(cfg, plan):
 
 
 def kext_bundles(kexts_dir, names):
-    """(BundlePath, Info.plist) do kext e dos seus PlugIns. O OpenCore só injeta o que está listado em Kernel/Add:
-    sem as entradas dos PlugIns, o VoodooPS2Controller carrega sem teclado nem trackpad."""
+    """(BundlePath, Info.plist) of the kext and of its PlugIns. OpenCore only injects what is listed in Kernel/Add:
+    without the PlugIns entries, VoodooPS2Controller loads without keyboard or trackpad."""
     found = []
     for name in names:
         top = name + ".kext"
@@ -1639,12 +1639,12 @@ def kext_entries(kexts_dir, names):
     bundles, seen = [], set()
     for rel, info in kext_bundles(kexts_dir, names):
         ident = info.get("CFBundleIdentifier", rel)
-        if ident not in seen:  # o VoodooInput vem dentro do VoodooPS2 e do VoodooI2C: só uma cópia pode carregar
+        if ident not in seen:  # VoodooInput comes inside VoodooPS2 and VoodooI2C: only one copy can load
             seen.add(ident)
             bundles.append((rel, info, ident))
     ordered, placed = [], set()
 
-    def place(item):  # dependências (OSBundleLibraries) antes de quem depende delas
+    def place(item):  # dependencies (OSBundleLibraries) before what depends on them
         if item[2] in placed:
             return
         placed.add(item[2])
@@ -1654,7 +1654,7 @@ def kext_entries(kexts_dir, names):
         ordered.append(item)
 
     for item in bundles:
-        if "/" not in item[0]:  # Dortania (troubleshooting): VoodooInput vem antes do VoodooPS2 e do VoodooI2C
+        if "/" not in item[0]:  # Dortania (troubleshooting): VoodooInput comes before VoodooPS2 and VoodooI2C
             for plugin in bundles:
                 if plugin[0].startswith(item[0] + "/") and plugin[2] == "me.kishorprins.VoodooInput":
                     place(plugin)
@@ -1669,7 +1669,7 @@ def kext_entries(kexts_dir, names):
 
 
 def alc_layouts(kexts_dir, codec_id):
-    """Layouts que o AppleALC baixado tem para o codec (lidos do HDAConfigDefault do próprio kext)."""
+    """Layouts that the downloaded AppleALC has for the codec (read from the HDAConfigDefault of the kext itself)."""
     with open(os.path.join(kexts_dir, "AppleALC.kext", "Contents", "Info.plist"), "rb") as handle:
         info = plistlib.load(handle)
     layouts = set()
@@ -1683,22 +1683,22 @@ def alc_layouts(kexts_dir, codec_id):
 def compile_ssdt(name, dsl, acpi_dir, iasl):
     tool = iasl or shutil.which("iasl")
     if not tool:
-        raise SystemExit("%s precisa ser compilado e o iasl não está instalado (pacote acpica-tools) nem veio em --iasl." % name)
+        raise SystemExit("%s has to be compiled and iasl is neither installed (acpica-tools package) nor given in --iasl." % name)
     work = tempfile.mkdtemp(prefix="fzmac-ssdt-")
     source = os.path.join(work, name + ".dsl")
     with open(source, "w") as handle:
         handle.write(dsl)
     result = subprocess.run([tool, source], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if result.returncode != 0 or not os.path.isfile(os.path.join(work, name + ".aml")):
-        raise SystemExit("iasl falhou em %s:\n%s" % (name, result.stdout.decode(errors="replace")))
-    shutil.copy(source, acpi_dir)  # o .dsl fica ao lado para auditoria; o OpenCore só carrega o que está em ACPI/Add
+        raise SystemExit("iasl failed on %s:\n%s" % (name, result.stdout.decode(errors="replace")))
+    shutil.copy(source, acpi_dir)  # the .dsl stays next to it for auditing; OpenCore only loads what is in ACPI/Add
     shutil.copy(os.path.join(work, name + ".aml"), acpi_dir)
     shutil.rmtree(work)
 
 
 def secure_boot_model(smbios, version):
     if version >= 14.0:
-        return "Disabled"  # 14.4+: Default impede as atualizações
+        return "Disabled"  # 14.4+: Default prevents the updates
     if version <= 10.15:
         return "Default" if T2_MIN.get(smbios, 99) <= version else "Disabled"
     return "Default"
@@ -1716,23 +1716,23 @@ def serials(smbios, oc_root, external):
 
 
 def keep_identity(generic, source, smbios):
-    """Copia serial, MLB, UUID e ROM de um config.plist já em uso. Gerar outra EFI não pode trocar a identidade do Mac:
-    o Apple ID, o iCloud e o iMessage ficam presos a esses números."""
+    """Copies serial, MLB, UUID and ROM of a config.plist already in use. Generating another EFI must not change the Mac's identity:
+    the Apple ID, iCloud and iMessage are tied to those numbers."""
     with open(source, "rb") as handle:
         old = plistlib.load(handle)["PlatformInfo"]["Generic"]
     if old.get("SystemProductName") != smbios:
-        print("  AVISO: a EFI em uso é %s e esta é %s; o número de série antigo não vale para outro modelo, então foi gerado um novo."
+        print("  WARNING: the EFI in use is %s and this one is %s; the old serial number is not valid for another model, so a new one was generated."
               % (old.get("SystemProductName"), smbios))
         return False
     for key in ("MLB", "ROM", "SystemSerialNumber", "SystemUUID"):
         generic[key] = old[key]
-    print("  Identidade mantida de %s (serial %s)." % (source, old["SystemSerialNumber"]))
+    print("  Identity kept from %s (serial %s)." % (source, old["SystemSerialNumber"]))
     return True
 
 
 def video_tool(name, boot_args):
-    """Entrada do menu do OpenCore que troca os boot-args só para o boot seguinte. Usa o shell UEFI que já vai na EFI
-    (comando setvar). Vale uma vez: ao iniciar, o OpenCore apaga e regrava os boot-args do config.plist (NVRAM/Delete e Add)."""
+    """OpenCore menu entry that changes the boot-args only for the next boot. Uses the UEFI shell that already goes in the EFI
+    (setvar command). Valid once: when it starts, OpenCore deletes and rewrites the boot-args of config.plist (NVRAM/Delete and Add)."""
     data = (" ".join(boot_args).encode("ascii") + b"\0").hex().upper()
     return {"Arguments": "fz -nomap -noversion -exit setvar boot-args -guid %s -bs -rt -nv =H%s" % (APPLE_BOOT_GUID, data),
             "Auxiliary": False, "Comment": "fzmacinstall: video", "Enabled": True, "Flavour": "Auto",
@@ -1740,19 +1740,19 @@ def video_tool(name, boot_args):
 
 
 def video_menu(plan, tools, mode):
-    """Driver primeiro, vídeo básico como rede de segurança, sem prender o usuário em tela preta."""
+    """Driver first, basic video as a safety net, without leaving the user stuck on a black screen."""
     if plan.get("fb_only"):
-        return ""  # não há driver para ligar ou desligar: o vídeo já é o básico
+        return ""  # there is no driver to turn on or off: the video is already the basic one
     if mode == "auto":
-        mode = "tentativa" if (plan.get("video") or {}).get("confianca") == "incerta" else "driver"
+        mode = "try" if (plan.get("video") or {}).get("confidence") == "uncertain" else "driver"
     basic = [arg for arg in BASIC_VIDEO_ARGS if arg not in plan["boot_args"]]
     if mode == "driver":
-        tools.insert(0, video_tool("Video basico (so neste boot; depois escolha o macOS)", plan["boot_args"] + basic))
+        tools.insert(0, video_tool("Basic video (this boot only; then choose macOS)", plan["boot_args"] + basic))
     else:
         with_driver = list(plan["boot_args"])
         plan["boot_args"] = plan["boot_args"] + basic
-        if mode == "tentativa":
-            tools.insert(0, video_tool("Tentar driver de video (so neste boot; depois escolha o macOS)", with_driver))
+        if mode == "try":
+            tools.insert(0, video_tool("Try the video driver (this boot only; then choose macOS)", with_driver))
     return mode
 
 
@@ -1775,7 +1775,7 @@ def build_config(sample, plan, profile, kexts_dir, efi_oc, oc_root, os_key, exte
                                  Replace=bytes.fromhex(item["Replace"]), TableSignature=bytes.fromhex(item["TableSignature"]),
                                  OemTableId=bytes.fromhex(item["OemTableId"]), TableLength=item["TableLength"])
                             for item in plan.get("acpi_patches", [])]
-    if opts["xosi"]:  # valores da tabela "Change _OSI to XOSI" do guia de laptop da Dortania
+    if opts["xosi"]:  # values from the "Change _OSI to XOSI" table of Dortania's laptop guide
         cfg["ACPI"]["Patch"].append({"Base": "", "BaseSkip": 0, "Comment": "fzmacinstall: _OSI -> XOSI (Dortania)", "Count": 0,
                                      "Enabled": True, "Find": bytes.fromhex("5f4f5349"), "Limit": 0, "Mask": b"", "OemTableId": b"",
                                      "Replace": bytes.fromhex("584f5349"), "ReplaceMask": b"", "Skip": 0, "TableLength": 0,
@@ -1794,14 +1794,14 @@ def build_config(sample, plan, profile, kexts_dir, efi_oc, oc_root, os_key, exte
         quirks.update({"DevirtualiseMmio": True, "EnableWriteUnprotector": False, "ProtectUefiServices": True,
                        "RebuildAppleMemoryMap": True, "SyncRuntimePermissions": True})
     elif plan.get("key") == "amd":
-        # em FX/Jaguar o padrão A (tabela Zen) dá lugar ao conjunto que o guia indica para a família; B e C seguem valendo
+        # on FX/Jaguar the default A (Zen table) gives way to the set that the guide gives for the family; B and C still apply
         quirks.update(BOOTER_AMD[plan.get("booter", "A") if opts["booter"] == "A" else opts["booter"]])
     if opts["force_exit_bs"]:
         quirks["ForceExitBootServices"] = True
     else:
         quirks["ForceExitBootServices"] = False
     if opts["max_slide"]:
-        # OpenCore, Configuration (ProvideMaxSlide): corta o sorteio da posição do kernel acima deste valor.
+        # OpenCore, Configuration (ProvideMaxSlide): cuts the random kernel position above this value.
         quirks["ProvideMaxSlide"] = opts["max_slide"]
     # DeviceProperties
     cfg["DeviceProperties"]["Add"] = plan["props"]
@@ -1841,7 +1841,7 @@ def build_config(sample, plan, profile, kexts_dir, efi_oc, oc_root, os_key, exte
         if plan["alc_layouts"] and 1 not in plan["alc_layouts"]:
             first = "alcid=%d" % plan["alc_layouts"][0]
             plan["boot_args"] = [first if arg.startswith("alcid=") else arg for arg in plan["boot_args"]]
-            plan["notes"].append("AppleALC não tem layout 1 para este codec: usando %s; válidos: %s."
+            plan["notes"].append("AppleALC has no layout 1 for this codec: using %s; valid ones: %s."
                                  % (first, ", ".join(str(x) for x in plan["alc_layouts"])))
     plan["video_menu"] = video_menu(plan, misc["Tools"], opts["video"])
     nvram["boot-args"] = " ".join(plan["boot_args"])
@@ -1864,7 +1864,7 @@ def build_config(sample, plan, profile, kexts_dir, efi_oc, oc_root, os_key, exte
     cfg["UEFI"]["ConnectDrivers"] = True
     cfg["UEFI"]["Output"]["ProvideConsoleGop"] = True
     cfg["UEFI"]["Quirks"]["RequestBootVarRouting"] = True
-    # guias de laptop da Dortania: firmware sem XHCI hand-off; --release-usb off serve para testar sem o quirk
+    # Dortania's laptop guides: firmware without XHCI hand-off; --release-usb off is for testing without the quirk
     cfg["UEFI"]["Quirks"]["ReleaseUsbOwnership"] = {"on": True, "off": False}.get(opts["release_usb"], plan["laptop"])
     if version in APFS_MIN:
         cfg["UEFI"]["APFS"]["MinVersion"], cfg["UEFI"]["APFS"]["MinDate"] = APFS_MIN[version]
@@ -1879,7 +1879,7 @@ def build_config(sample, plan, profile, kexts_dir, efi_oc, oc_root, os_key, exte
 def amd_patches(cfg, profile, efi_oc, pat="algrey"):
     cache = os.environ.get("FZ_AMD_PATCHES")
     if not cache or not os.path.exists(cache):
-        raise SystemExit("patches do AMD Vanilla não disponíveis.")
+        raise SystemExit("AMD Vanilla patches not available.")
     with open(cache, "rb") as handle:
         patches = plistlib.load(handle)
     entries = patches["Kernel"]["Patch"]
@@ -1889,14 +1889,14 @@ def amd_patches(cfg, profile, efi_oc, pat="algrey"):
             data = bytearray(entry["Replace"])
             data[1] = cores
             entry["Replace"] = bytes(data)
-        if "fix pat" in entry.get("Comment", "").lower():  # só um dos dois "fix PAT" fica ligado
+        if "fix pat" in entry.get("Comment", "").lower():  # only one of the two "fix PAT" stays on
             entry["Enabled"] = entry["Comment"].lower().startswith("shaneee") == (pat == "shaneee")
     cfg["Kernel"]["Patch"] = entries
 
 
 # ---------------------------------------------------------------- build
 def hide_own_loader(source, efi):
-    """A release do OpenCore traz EFI/BOOT/.contentVisibility e EFI/OC/.contentVisibility com "Disabled"."""
+    """The OpenCore release brings EFI/BOOT/.contentVisibility and EFI/OC/.contentVisibility with "Disabled"."""
     for sub_dir in ("BOOT", "OC"):
         for name in (".contentVisibility", ".contentFlavour"):
             origin = os.path.join(source, sub_dir, name)
@@ -1919,28 +1919,28 @@ def own_loader_hidden(efi):
 def build(profile, plan, os_key, out, cache, external, opts=None):
     opts = dict(DEFAULT_OPTS, **(opts or {}))
     if plan["refuse"]:
-        raise SystemExit("EFI não gerada, para proteger os seus dados:\n  " + "\n  ".join(plan["refuse"]))
+        raise SystemExit("EFI not generated, to protect your data:\n  " + "\n  ".join(plan["refuse"]))
     if plan.get("platform_needed"):
-        raise SystemExit("Falta uma escolha para gerar a EFI: o gerador ainda não tem regra para esta CPU.\n"
-                         "  Para tentar com as regras de uma plataforma conhecida: --platform %s\n"
-                         "  Outros caminhos: EFI própria (opção 4 do instalador) ou enviar o perfil ao projeto."
+        raise SystemExit("One choice is missing to generate the EFI: the generator has no rule for this CPU yet.\n"
+                         "  To try with the rules of a known platform: --platform %s\n"
+                         "  Other ways: your own EFI (option 4 of the installer) or sending the profile to the project."
                          % "|".join(name for name, _ in plan["platforms"]))
     if os_key not in [r[0] for r in OS_TABLE]:
-        raise SystemExit("--os '%s' não existe. Opções: %s" % (os_key, ", ".join(r[0] for r in OS_TABLE)))
+        raise SystemExit("--os '%s' does not exist. Options: %s" % (os_key, ", ".join(r[0] for r in OS_TABLE)))
     if os_key not in [r[0] for r in plan["oses"]]:
-        print("  AVISO: %s fica fora da faixa que as regras cobrem para este hardware (%s). Gerando mesmo assim, como tentativa."
+        print("  WARNING: %s is outside the range that the rules cover for this hardware (%s). Generating anyway, as an attempt."
               % (os_key, ", ".join(r[0] for r in plan["oses"])))
     version = next(r[1] for r in OS_TABLE if r[0] == os_key)
     if plan.get("key") == "amd" and plan["smbios"] == "MacPro7,1" and version < 10.15:
-        plan["smbios"] = "iMacPro1,1"  # Dortania: MacPro7,1 só existe do Catalina em diante
+        plan["smbios"] = "iMacPro1,1"  # Dortania: MacPro7,1 only exists from Catalina on
     if opts["smbios"]:
-        plan["smbios"] = opts["smbios"]  # teste A/B explícito; o padrão das regras não muda
+        plan["smbios"] = opts["smbios"]  # explicit A/B test; the default of the rules does not change
     plan["boot_args"] += [arg for arg in opts["boot_arg"] if arg not in plan["boot_args"]]
     tag, oc_root = get_opencore(cache, opts["oc_debug"])
     if os.path.exists(out):
-        # Nunca apagar pasta que não seja deste gerador: --out apontado para uma ESP montada destruiria outro bootloader
+        # Never delete a folder that is not from this generator: --out pointed at a mounted ESP would destroy another bootloader
         if os.path.ismount(out) or (os.listdir(out) and not os.path.exists(os.path.join(out, MARKER))):
-            raise SystemExit("--out '%s' já existe e não é uma saída deste gerador; use uma pasta nova e copie a EFI depois." % out)
+            raise SystemExit("--out '%s' already exists and is not an output of this generator; use a new folder and copy the EFI afterwards." % out)
         shutil.rmtree(out)
     efi = os.path.join(out, "EFI")
     source = os.path.join(oc_root, "X64", "EFI")
@@ -1957,7 +1957,7 @@ def build(profile, plan, os_key, out, cache, external, opts=None):
             path = fetch(HFSPLUS_URL, os.path.join(cache, "drivers", driver), CACHE_TTL)
             if sha256(path) != HFSPLUS_SHA256:
                 os.remove(path)
-                raise SystemExit("HfsPlus.efi baixado não confere com o resumo esperado; gere de novo ou use --hfs open.")
+                raise SystemExit("the downloaded HfsPlus.efi does not match the expected digest; generate again or use --hfs open.")
             shutil.copy(path, os.path.join(oc_dir, "Drivers"))
             continue
         shutil.copy(os.path.join(source, "OC", "Drivers", driver), os.path.join(oc_dir, "Drivers"))
@@ -1967,7 +1967,7 @@ def build(profile, plan, os_key, out, cache, external, opts=None):
     for name, dsl in plan.get("gen_ssdt", {}).items():
         compile_ssdt(name, dsl, os.path.join(oc_dir, "ACPI"), opts["iasl"])
         plan["ssdt"].append(name)
-    for name, item in plan.get("raw_ssdt", {}).items():  # já montados em AML; o .dsl vai junto só para leitura
+    for name, item in plan.get("raw_ssdt", {}).items():  # already built in AML; the .dsl goes along only for reading
         with open(os.path.join(oc_dir, "ACPI", name + ".aml"), "wb") as handle:
             handle.write(bytes.fromhex(item["aml"]))
         with open(os.path.join(oc_dir, "ACPI", name + ".dsl"), "w") as handle:
@@ -1985,58 +1985,58 @@ def build(profile, plan, os_key, out, cache, external, opts=None):
     real_serial = build_config(sample, plan, profile, os.path.join(oc_dir, "Kexts"), oc_dir, oc_root, os_key, external, opts)
     issues = validate(out, sample)
     if issues:
-        raise SystemExit("validação interna falhou:\n  " + "\n  ".join(issues))
-    print("  OpenCore %s%s, %d kexts, %d SSDTs. Validação interna: sem problemas."
+        raise SystemExit("internal validation failed:\n  " + "\n  ".join(issues))
+    print("  OpenCore %s%s, %d kexts, %d SSDTs. Internal validation: no problems."
           % (tag, " DEBUG" if opts["oc_debug"] else "", len(versions), len(plan["ssdt"])))
     print("  boot-args: %s" % " ".join(plan["boot_args"]))
     if opts["max_slide"]:
-        print("  ProvideMaxSlide: %d (o kernel só será colocado em posições até este valor)" % opts["max_slide"])
+        print("  ProvideMaxSlide: %d (the kernel will only be placed at positions up to this value)" % opts["max_slide"])
     if plan.get("video_menu"):
-        print("  Vídeo no menu do OpenCore: modo %s (%s)." % (plan["video_menu"], {
-            "driver": "padrão com driver; entrada 'Video basico (so neste boot)' para emergência",
-            "tentativa": "padrão em vídeo básico; entrada 'Tentar driver de video (so neste boot)'",
-            "basico": "padrão em vídeo básico"}[plan["video_menu"]]))
+        print("  Video in the OpenCore menu: mode %s (%s)." % (plan["video_menu"], {
+            "driver": "default with the driver; entry 'Basic video (this boot only)' for emergencies",
+            "try": "default on basic video; entry 'Try the video driver (this boot only)'",
+            "basic": "default on basic video"}[plan["video_menu"]]))
     if external:
         tool = os.path.join(oc_root, "Utilities", "ocvalidate", "ocvalidate.linux")
         os.chmod(tool, 0o755)
         result = subprocess.run([tool, os.path.join(oc_dir, "config.plist")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         text = result.stdout.decode(errors="replace").strip().splitlines()
-        print("  ocvalidate: %s" % (text[-1] if text else "sem saída"))
+        print("  ocvalidate: %s" % (text[-1] if text else "no output"))
         if result.returncode != 0:
-            raise SystemExit("ocvalidate reprovou a configuração:\n" + "\n".join(text))
+            raise SystemExit("ocvalidate rejected the configuration:\n" + "\n".join(text))
     else:
-        print("  AVISO: ocvalidate não executado (--no-external-tools).")
+        print("  WARNING: ocvalidate not run (--no-external-tools).")
     if not real_serial:
-        print("  AVISO: serial provisório do Sample; sem macserial. Boota, mas gere um serial antes de usar serviços Apple.")
-    with open(os.path.join(out, "fzmac-relatorio.json"), "w") as handle:
+        print("  WARNING: temporary serial from the Sample; no macserial. It boots, but generate a serial before using Apple services.")
+    with open(os.path.join(out, "fzmac-report.json"), "w") as handle:
         json.dump({"os": os_key, "opencore": tag, "kexts": versions, "opts": opts,
                    "props": {path: {k: v.hex() for k, v in values.items()} for path, values in plan["props"].items()},
                    "plan": {k: v for k, v in plan.items() if k not in ("props", "oses")}}, handle, indent=1, default=str)
 
 
-# ---------------------------------------------------------------- menu do OpenCore
+# ---------------------------------------------------------------- OpenCore menu
 def menu_state(cfg):
     boot, policy = cfg["Misc"]["Boot"], cfg["Misc"]["Security"]["ScanPolicy"]
     buses = sorted(name for name, bit in MENU_BUS.items() if policy & bit)
-    return {"mode": "etapas" if boot["HideAuxiliary"] else "manual", "timeout": boot["Timeout"],
+    return {"mode": "staged" if boot["HideAuxiliary"] else "manual", "timeout": boot["Timeout"],
             "scan_policy": policy, "bus": buses}
 
 
 def set_menu(root, mode, bus=("usb",), timeout=MENU_TIMEOUT):
-    """Ajusta o menu de uma EFI já gerada (pasta com EFI/OC/config.plist: saída do build ou partição EFI montada)."""
+    """Changes the menu of an EFI already generated (folder with EFI/OC/config.plist: output of the build or mounted EFI partition)."""
     path = os.path.join(root, "EFI", "OC", "config.plist")
     with open(path, "rb") as handle:
         cfg = plistlib.load(handle)
     boot = cfg["Misc"]["Boot"]
     boot.update({"ShowPicker": True, "PickerMode": "Builtin", "PollAppleHotKeys": True})
-    if mode == "etapas":
+    if mode == "staged":
         policy = OC_SCAN_DEVICE_LOCK
         for name in bus:
             policy |= MENU_BUS[name]
         boot.update({"HideAuxiliary": True, "Timeout": int(timeout)})
         cfg["Misc"]["Security"]["ScanPolicy"] = policy
         for tool in cfg["Misc"]["Tools"]:
-            tool["Auxiliary"] = True  # ferramentas só aparecem com ESPAÇO e nunca viram a entrada padrão
+            tool["Auxiliary"] = True  # tools only appear with SPACE and never become the default entry
         with open(os.path.join(root, "EFI", "BOOT", ".contentVisibility"), "w") as handle:
             handle.write("Disabled")
     else:
@@ -2047,16 +2047,16 @@ def set_menu(root, mode, bus=("usb",), timeout=MENU_TIMEOUT):
     return menu_state(cfg)
 
 
-# ---------------------------------------------------------------- validação
+# ---------------------------------------------------------------- validation
 def compare(sample, cfg, path, issues):
     for key, value in sample.items():
         if key.startswith("#"):
             continue
         where = "%s/%s" % (path, key)
         if key not in cfg:
-            issues.append("falta %s" % where)
+            issues.append("%s is missing" % where)
         elif type(cfg[key]) is not type(value) and not (isinstance(value, (int, bool)) and isinstance(cfg[key], (int, bool)) and type(cfg[key]) is type(value)):
-            issues.append("tipo errado em %s" % where)
+            issues.append("wrong type at %s" % where)
         elif isinstance(value, dict) and path.count("/") < 2 and key not in ("Add", "Delete", "Block", "Patch"):
             compare(value, cfg[key], where, issues)
 
@@ -2067,7 +2067,7 @@ def validate(root, sample_path):
     oc_dir = os.path.join(efi, "OC")
     for required in (os.path.join(efi, "BOOT", "BOOTx64.efi"), os.path.join(oc_dir, "OpenCore.efi"), os.path.join(oc_dir, "config.plist")):
         if not os.path.isfile(required):
-            issues.append("arquivo ausente: %s" % required)
+            issues.append("missing file: %s" % required)
     if issues:
         return issues
     with open(os.path.join(oc_dir, "config.plist"), "rb") as handle:
@@ -2076,27 +2076,27 @@ def validate(root, sample_path):
         sample = plistlib.load(handle)
     compare(sample, cfg, "", issues)
     if os.path.exists(os.path.join(root, MARKER)) and not own_loader_hidden(efi):
-        # Só para EFI gerada aqui: numa EFI própria o arquivo é escolha de quem a montou
-        issues.append("falta EFI/BOOT/.contentVisibility com 'Disabled': o menu mostraria o próprio OpenCore como entrada 'EFI'")
+        # Only for an EFI generated here: on your own EFI the file is the choice of whoever built it
+        issues.append("EFI/BOOT/.contentVisibility with 'Disabled' is missing: the menu would show OpenCore itself as an 'EFI' entry")
     for entry in cfg["ACPI"]["Add"]:
         if not os.path.isfile(os.path.join(oc_dir, "ACPI", entry["Path"])):
-            issues.append("SSDT ausente: %s" % entry["Path"])
+            issues.append("missing SSDT: %s" % entry["Path"])
     names = []
     for entry in cfg["Kernel"]["Add"]:
         bundle = os.path.join(oc_dir, "Kexts", entry["BundlePath"])
         names.append(entry["BundlePath"][:-5])
         if not os.path.isfile(os.path.join(bundle, entry["PlistPath"])):
-            issues.append("Info.plist ausente: %s" % entry["BundlePath"])
+            issues.append("missing Info.plist: %s" % entry["BundlePath"])
         if entry["ExecutablePath"] and not os.path.isfile(os.path.join(bundle, entry["ExecutablePath"])):
-            issues.append("binário ausente: %s" % entry["BundlePath"])
+            issues.append("missing binary: %s" % entry["BundlePath"])
     if names and names[0] != "Lilu":
-        issues.append("Lilu precisa ser o primeiro kext")
+        issues.append("Lilu has to be the first kext")
     if "VirtualSMC" in names:
         for plugin in ("SMCProcessor", "SMCSuperIO", "SMCBatteryManager"):
             if plugin in names and names.index(plugin) < names.index("VirtualSMC"):
-                issues.append("%s antes do VirtualSMC" % plugin)
+                issues.append("%s before VirtualSMC" % plugin)
     if len(set(names)) != len(names):
-        issues.append("kext repetido")
+        issues.append("repeated kext")
     idents = []
     for entry in cfg["Kernel"]["Add"]:
         plist = os.path.join(oc_dir, "Kexts", entry["BundlePath"], entry["PlistPath"])
@@ -2106,91 +2106,91 @@ def validate(root, sample_path):
             idents.append((info.get("CFBundleIdentifier", ""), set(info.get("OSBundleLibraries") or {})))
     loaded = [i for i, _ in idents]
     if len(set(loaded)) != len(loaded):
-        issues.append("dois kexts com o mesmo CFBundleIdentifier")
+        issues.append("two kexts with the same CFBundleIdentifier")
     for index, (ident, needs) in enumerate(idents):
         for dep in needs & set(loaded):
             if loaded.index(dep) > index:
-                issues.append("%s carregado antes da dependência %s" % (ident, dep))
+                issues.append("%s loaded before its dependency %s" % (ident, dep))
     for top in set(n.split(".kext/")[0] for n in names):
         for plugin in glob.glob(os.path.join(oc_dir, "Kexts", top + ".kext", "Contents", "PlugIns", "*.kext")):
             with open(os.path.join(plugin, "Contents", "Info.plist"), "rb") as handle:
                 if plistlib.load(handle).get("CFBundleIdentifier") not in loaded:
-                    issues.append("PlugIn fora do Kernel/Add: %s" % os.path.relpath(plugin, os.path.join(oc_dir, "Kexts")))
+                    issues.append("PlugIn outside Kernel/Add: %s" % os.path.relpath(plugin, os.path.join(oc_dir, "Kexts")))
     patches = cfg["Kernel"]["Patch"]
-    if cfg["Kernel"]["Quirks"]["ProvideCurrentCpuInfo"]:  # configuração AMD
+    if cfg["Kernel"]["Quirks"]["ProvideCurrentCpuInfo"]:  # AMD configuration
         cores = [p["Replace"][1] for p in patches if "cpuid_cores_per_package" in p.get("Comment", "")]
         if len(cores) < 4 or 0 in cores or len(set(cores)) != 1:
-            issues.append("patches cpuid_cores_per_package do AMD Vanilla ausentes ou sem o número de núcleos")
+            issues.append("AMD Vanilla cpuid_cores_per_package patches missing or without the number of cores")
         if not cfg["Kernel"]["Emulate"]["DummyPowerManagement"]:
-            issues.append("AMD sem DummyPowerManagement")
+            issues.append("AMD without DummyPowerManagement")
     for driver in cfg["UEFI"]["Drivers"]:
         if driver["Enabled"] and not os.path.isfile(os.path.join(oc_dir, "Drivers", driver["Path"])):
-            issues.append("driver ausente: %s" % driver["Path"])
+            issues.append("missing driver: %s" % driver["Path"])
     for tool in cfg["Misc"]["Tools"]:
         if tool["Enabled"] and not os.path.isfile(os.path.join(oc_dir, "Tools", tool["Path"])):
-            issues.append("tool ausente: %s" % tool["Path"])
+            issues.append("missing tool: %s" % tool["Path"])
     policy = cfg["Misc"]["Security"]["ScanPolicy"]
     if policy & 1:
-        issues.append("ScanPolicy com trava de sistema de arquivos (bit 0) esconde o recovery em FAT32")
+        issues.append("ScanPolicy with the file system lock (bit 0) hides the recovery on FAT32")
     if policy and not policy & OC_SCAN_DEVICE_LOCK:
-        issues.append("ScanPolicy com tipos de dispositivo, mas sem OC_SCAN_DEVICE_LOCK (bit 1)")
+        issues.append("ScanPolicy with device types, but without OC_SCAN_DEVICE_LOCK (bit 1)")
     if cfg["Misc"]["Security"]["Vault"] == "Secure":
-        issues.append("Vault Secure sem vault assinado impede o boot")
-    if cfg["Misc"]["Boot"]["HideAuxiliary"]:  # menu por etapas
+        issues.append("Vault Secure without a signed vault prevents the boot")
+    if cfg["Misc"]["Boot"]["HideAuxiliary"]:  # staged menu
         if not own_loader_hidden(efi):
-            issues.append("menu por etapas sem EFI/BOOT/.contentVisibility: o OpenCore chamaria a si mesmo em laço")
+            issues.append("staged menu without EFI/BOOT/.contentVisibility: OpenCore would call itself in a loop")
         if not policy & OC_SCAN_DEVICE_LOCK:
-            issues.append("menu por etapas sem trava de dispositivo no ScanPolicy: a entrada padrão poderia ser de outro disco")
+            issues.append("staged menu without the device lock in ScanPolicy: the default entry could be on another disk")
         if not cfg["Misc"]["Boot"]["ShowPicker"]:
-            issues.append("menu por etapas com ShowPicker desligado: ESPAÇO deixaria de funcionar como saída de emergência")
+            issues.append("staged menu with ShowPicker off: SPACE would stop working as the emergency exit")
         if any(not tool["Auxiliary"] for tool in cfg["Misc"]["Tools"] if tool["Enabled"]):
-            issues.append("menu por etapas com ferramenta não auxiliar: no primeiro boot o menu ficaria parado nela")
+            issues.append("staged menu with a non-auxiliary tool: on the first boot the menu would stay on it")
     elif cfg["Misc"]["Boot"]["Timeout"]:
-        issues.append("Timeout ligado fora do menu por etapas: a entrada padrão pode ser de outro disco")
+        issues.append("Timeout on outside the staged menu: the default entry may be on another disk")
     generic = cfg["PlatformInfo"]["Generic"]
     if len(generic["ROM"]) != 6:
-        issues.append("ROM precisa ter 6 bytes")
+        issues.append("ROM must have 6 bytes")
     if not re.match(r"^[0-9A-F-]{36}$", generic["SystemUUID"]):
-        issues.append("SystemUUID inválido")
+        issues.append("invalid SystemUUID")
     return issues
 
 
-# ---------------------------------------------------------------- revisão por IA (opcional)
+# ---------------------------------------------------------------- AI review (optional)
 AI_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["resumo", "riscos", "dispositivos_desconhecidos", "ajustes_sugeridos"],
+    "required": ["summary", "risks", "unknown_devices", "suggested_adjustments"],
     "properties": {
-        "resumo": {"type": "string"},
-        "riscos": {"type": "array", "items": {"type": "string"}},
-        "dispositivos_desconhecidos": {"type": "array", "items": {"type": "string"}},
-        "ajustes_sugeridos": {"type": "array", "items": {"type": "string"}},
+        "summary": {"type": "string"},
+        "risks": {"type": "array", "items": {"type": "string"}},
+        "unknown_devices": {"type": "array", "items": {"type": "string"}},
+        "suggested_adjustments": {"type": "array", "items": {"type": "string"}},
     },
 }
-AI_SYSTEM = ("Você revisa planos de OpenCore para macOS em PC, seguindo o OpenCore Install Guide da Dortania. "
-             "Recebe um perfil de hardware e o plano calculado por regras. Identifique dispositivos PCI que o plano "
-             "não trata, riscos concretos e ajustes de config.plist. Não invente suporte: se não souber, diga. "
-             "Responda em português do Brasil.")
+AI_SYSTEM = ("You review OpenCore plans for macOS on a PC, following Dortania's OpenCore Install Guide. "
+             "You receive a hardware profile and the plan computed by rules. Identify PCI devices that the plan "
+             "does not handle, concrete risks and config.plist adjustments. Do not make up support: if you do not know, say so. "
+             "Answer in English.")
 
 
 def ai_review(profile, plan):
-    """Só sugere: o resultado é mostrado ao usuário e nunca altera o plano sozinho."""
+    """It only suggests: the result is shown to the user and never changes the plan by itself."""
     try:
         import anthropic
     except ImportError:
-        raise SystemExit("SDK ausente: pip install anthropic")
+        raise SystemExit("SDK missing: pip install anthropic")
     client = anthropic.Anthropic()
-    content = json.dumps({"perfil": profile, "plano": {k: v for k, v in plan.items() if k != "props"}},
+    content = json.dumps({"profile": profile, "plan": {k: v for k, v in plan.items() if k != "props"}},
                          ensure_ascii=False, default=str)
     response = client.beta.messages.create(
         model="claude-opus-5-5", max_tokens=16000, betas=["server-side-fallback-2026-07-01"], fallbacks="default",
         system=AI_SYSTEM, output_config={"effort": "high", "format": {"type": "json_schema", "schema": AI_SCHEMA}},
         messages=[{"role": "user", "content": content}])
     if response.stop_reason == "refusal":
-        raise SystemExit("o modelo recusou a revisão.")
+        raise SystemExit("the model refused the review.")
     text = next(block.text for block in response.content if block.type == "text")
     data = json.loads(text)
-    print("  Resumo: %s" % data["resumo"])
-    for title, key in (("Risco", "riscos"), ("Dispositivo", "dispositivos_desconhecidos"), ("Sugestão", "ajustes_sugeridos")):
+    print("  Summary: %s" % data["summary"])
+    for title, key in (("Risk", "risks"), ("Device", "unknown_devices"), ("Suggestion", "suggested_adjustments")):
         for item in data[key]:
             print("  %s: %s" % (title, item))
 
@@ -2204,7 +2204,7 @@ def load(path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--identity-from", dest="identity_from", default="", metavar="CONFIG.plist",
-                        help="(build) mantém serial, MLB, UUID e ROM do config.plist de uma EFI já em uso")
+                        help="(build) keeps serial, MLB, UUID and ROM of the config.plist of an EFI already in use")
     sub = parser.add_subparsers(dest="cmd")
     c = sub.add_parser("collect"); c.add_argument("--acpi-dir")
     p = sub.add_parser("plan"); p.add_argument("--profile", required=True); p.add_argument("--json")
@@ -2213,42 +2213,42 @@ def main():
     b.add_argument("--no-external-tools", action="store_true")
     for cmd in (p, b):
         cmd.add_argument("--allow-fb-only", dest="fb_only", action="store_true",
-                         help="mantida por compatibilidade: o vídeo básico (framebuffer) já é automático")
-        cmd.add_argument("--platform", default="", help="tenta com as regras de uma plataforma conhecida (%s)"
+                         help="kept for compatibility: basic video (framebuffer) is already automatic")
+        cmd.add_argument("--platform", default="", help="tries with the rules of a known platform (%s)"
                          % ", ".join(list(INTEL) + ["amd"]))
         cmd.add_argument("--i2c-mode", dest="i2c_mode", choices=["polling", "polling-gpio", "auto"], default="polling",
-                         help="com --i2c-hid. polling: sem interrupção e sem driver de GPIO AMD; polling-gpio: sem interrupção; "
-                              "auto: o driver decide")
-        cmd.add_argument("--acpi-dir", dest="acpi_dir", default="", help="pasta com DSDT.aml/SSDT*.aml do destino (para SSDTs sob medida)")
-        cmd.add_argument("--tether", choices=["none", "android"], default="none", help="inclui HoRNDIS para o recovery")
-        cmd.add_argument("--i2c-hid", dest="i2c_hid", action="store_true", help="inclui VoodooI2C + VoodooI2CHID/satélite")
-        cmd.add_argument("--hide-nvme", dest="hide_nvme", action="store_true", help="esconde o NVMe interno do macOS")
-        cmd.add_argument("--lang", default="en-US:0", help="prev-lang:kbd, ex.: pt-BR:128 (ABNT2)")
-        cmd.add_argument("--xosi", action="store_true", help="inclui SSDT-XOSI e o rename _OSI -> XOSI (ajuste amplo de ACPI)")
-    b.add_argument("--booter", choices=sorted(BOOTER_AMD), default="A", help="conjunto de quirks de Booter para AMD")
+                         help="with --i2c-hid. polling: no interrupt and no AMD GPIO driver; polling-gpio: no interrupt; "
+                              "auto: the driver decides")
+        cmd.add_argument("--acpi-dir", dest="acpi_dir", default="", help="folder with the target's DSDT.aml/SSDT*.aml (for custom SSDTs)")
+        cmd.add_argument("--tether", choices=["none", "android"], default="none", help="includes HoRNDIS for the recovery")
+        cmd.add_argument("--i2c-hid", dest="i2c_hid", action="store_true", help="includes VoodooI2C + VoodooI2CHID/satellite")
+        cmd.add_argument("--hide-nvme", dest="hide_nvme", action="store_true", help="hides the internal NVMe from macOS")
+        cmd.add_argument("--lang", default="en-US:0", help="prev-lang:kbd, e.g. pt-BR:128 (ABNT2)")
+        cmd.add_argument("--xosi", action="store_true", help="includes SSDT-XOSI and the _OSI -> XOSI rename (broad ACPI adjustment)")
+    b.add_argument("--booter", choices=sorted(BOOTER_AMD), default="A", help="set of Booter quirks for AMD")
     b.add_argument("--amd-pat", dest="amd_pat", choices=["algrey", "shaneee"], default="algrey",
-                   help="patch 'fix PAT' do AMD Vanilla: algrey (padrão) ou shaneee (vídeo mais rápido em AMD; teste A/B)")
+                   help="AMD Vanilla 'fix PAT' patch: algrey (default) or shaneee (faster video on AMD; A/B test)")
     b.add_argument("--max-slide", dest="max_slide", type=int, default=0, choices=range(0, 255), metavar="0-254",
-                   help="limite do sorteio de slide (ProvideMaxSlide); 0 = sem limite. Use o valor medido na máquina")
+                   help="limit of the random slide (ProvideMaxSlide); 0 = no limit. Use the value measured on the machine")
     b.add_argument("--hfs", choices=["open", "apple"], default="open",
-                   help="driver de HFS+: open (OpenHfsPlus, vem no OpenCore) ou apple (HfsPlus.efi, leitura do recovery mais rápida)")
+                   help="HFS+ driver: open (OpenHfsPlus, comes with OpenCore) or apple (HfsPlus.efi, reads the recovery faster)")
     b.add_argument("--release-usb", dest="release_usb", choices=["auto", "on", "off"], default="auto",
-                   help="quirk ReleaseUsbOwnership: auto (ligado em notebook), on ou off")
+                   help="ReleaseUsbOwnership quirk: auto (on for laptops), on or off")
     b.add_argument("--force-exit-bs", dest="force_exit_bs", action="store_true",
-                   help="liga ForceExitBootServices (só se o log mostrar 'Boot failed - Aborted' logo após EXITBS:START)")
-    b.add_argument("--video", choices=["auto", "driver", "tentativa", "basico"], default="auto",
-                   help="entradas de vídeo no menu: driver, tentativa, basico ou auto")
-    b.add_argument("--oc-debug", dest="oc_debug", action="store_true", help="usa o OpenCore DEBUG (log detalhado na ESP)")
-    b.add_argument("--iasl", default="", help="caminho do iasl para SSDTs gerados")
-    b.add_argument("--smbios", default="", help="força o SMBIOS (ex.: MacBookPro16,3) para teste A/B")
-    b.add_argument("--boot-arg", dest="boot_arg", action="append", default=[], help="boot-arg extra (ex.: npci=0x3000)")
+                   help="turns on ForceExitBootServices (only if the log shows 'Boot failed - Aborted' right after EXITBS:START)")
+    b.add_argument("--video", choices=["auto", "driver", "try", "basic"], default="auto",
+                   help="video entries in the menu: driver, try, basic or auto")
+    b.add_argument("--oc-debug", dest="oc_debug", action="store_true", help="uses OpenCore DEBUG (detailed log on the ESP)")
+    b.add_argument("--iasl", default="", help="path of iasl for generated SSDTs")
+    b.add_argument("--smbios", default="", help="forces the SMBIOS (e.g. MacBookPro16,3) for an A/B test")
+    b.add_argument("--boot-arg", dest="boot_arg", action="append", default=[], help="extra boot-arg (e.g. npci=0x3000)")
     v = sub.add_parser("validate"); v.add_argument("--efi", required=True); v.add_argument("--sample", required=True)
-    m = sub.add_parser("menu", help="mostra ou ajusta o menu do OpenCore de uma EFI já gerada")
-    m.add_argument("--efi", required=True, help="pasta que contém EFI/OC/config.plist (saída do build ou partição EFI montada)")
-    m.add_argument("--mode", choices=sorted(MENU_LABEL), help="etapas: segue sozinho; manual: mostra tudo e espera")
-    m.add_argument("--bus", action="append", choices=sorted(MENU_BUS), help="barramento do disco no boot (padrão: usb)")
-    m.add_argument("--timeout", type=int, default=MENU_TIMEOUT, help="segundos de espera no modo por etapas")
-    m.add_argument("--label", action="store_true", help="imprime só o nome do instalador para o modo atual")
+    m = sub.add_parser("menu", help="shows or changes the OpenCore menu of an EFI already generated")
+    m.add_argument("--efi", required=True, help="folder that contains EFI/OC/config.plist (output of the build or mounted EFI partition)")
+    m.add_argument("--mode", choices=sorted(MENU_LABEL), help="staged: goes on by itself; manual: shows everything and waits")
+    m.add_argument("--bus", action="append", choices=sorted(MENU_BUS), help="bus of the disk at boot (default: usb)")
+    m.add_argument("--timeout", type=int, default=MENU_TIMEOUT, help="seconds to wait in the staged mode")
+    m.add_argument("--label", action="store_true", help="prints only the name of the installer for the current mode")
     a = sub.add_parser("ai-review"); a.add_argument("--profile", required=True)
     args = parser.parse_args()
     opts = {k: getattr(args, k) for k in DEFAULT_OPTS if hasattr(args, k)}
@@ -2258,8 +2258,8 @@ def main():
             profile["acpi_dump"] = {"dir": os.path.abspath(args.acpi_dir), "tables": collect_acpi(args.acpi_dir)}
         profile["acpi_raw"] = collect_acpi_raw()
         if not profile["acpi_raw"]:
-            sys.stderr.write("AVISO: perfil sem as tabelas ACPI (precisa de root). Trackpad I2C e outros ajustes sob medida "
-                             "dependem delas: rode de novo com sudo.\n")
+            sys.stderr.write("WARNING: profile without the ACPI tables (needs root). I2C trackpad and other custom adjustments "
+                             "depend on them: run it again with sudo.\n")
         print(json.dumps(profile, indent=1))
     elif args.cmd == "plan":
         profile = load(args.profile)
@@ -2284,23 +2284,23 @@ def main():
               dict(opts, identity_from=args.identity_from))
     elif args.cmd == "validate":
         issues = validate(args.efi, args.sample)
-        print("\n".join(issues) if issues else "sem problemas")
+        print("\n".join(issues) if issues else "no problems")
         sys.exit(1 if issues else 0)
     elif args.cmd == "menu":
         if args.mode:
-            if args.mode == "etapas" and args.timeout < 3:
-                raise SystemExit("--timeout menor que 3 s não dá tempo de apertar ESPAÇO.")
+            if args.mode == "staged" and args.timeout < 3:
+                raise SystemExit("--timeout below 3 s leaves no time to press SPACE.")
             menu_st = set_menu(args.efi, args.mode, args.bus or ["usb"], args.timeout)
         else:
             with open(os.path.join(args.efi, "EFI", "OC", "config.plist"), "rb") as handle:
                 menu_st = menu_state(plistlib.load(handle))
         if args.label:
             print(MENU_LABEL[menu_st["mode"]])
-        elif menu_st["mode"] == "etapas":
-            print("  Menu por etapas: segue sozinho em %d s; varre só %s (ScanPolicy 0x%X); ESPAÇO para a contagem e mostra tudo."
+        elif menu_st["mode"] == "staged":
+            print("  Staged menu: goes on by itself after %d s; scans only %s (ScanPolicy 0x%X); SPACE stops the countdown and shows everything."
                   % (menu_st["timeout"], "/".join(menu_st["bus"]) or "?", menu_st["scan_policy"]))
         else:
-            print("  Menu manual: mostra todas as entradas e espera a escolha (ScanPolicy 0x%X)." % menu_st["scan_policy"])
+            print("  Manual menu: shows all the entries and waits for the choice (ScanPolicy 0x%X)." % menu_st["scan_policy"])
     elif args.cmd == "ai-review":
         profile = load(args.profile)
         ai_review(profile, analyze(profile))

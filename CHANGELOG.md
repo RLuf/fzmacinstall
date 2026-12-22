@@ -5,6 +5,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.16] - 2026-12-22
+
+Everything in English, a `README.txt` on the disk that says what it is and where to start, and the first boot of macOS set up without questions, with SSH.
+
+### Added
+- First boot without questions: time zone, Mac name and remote access (SSH) are chosen once in the installer, and `mac/fzmac-first-boot.command` applies them on macOS asking only for the administrator password. SSH turns on only when the user chose it in the installer (the default is no). The mode with questions stays: choose it in the installer or run the program with `ask`; `auto` applies the saved choices.
+- `mac/fzmac-ssh.command`: turns on SSH by itself, without the rest of fzmacinstall. It creates the `fzmacinstall` command on the Mac when there is none and calls `fzmacinstall sshd start`; `sshd stop` and `sshd status` turn it off and show it. `fzmacinstall.sh sshd …` does the same from the installer package, and `tools/package-ssh.sh` makes the `.zip`.
+- `tests/first-boot.sh` and `.github/workflows/first-boot.yml`: the first-boot program runs on a real macOS 15 whenever it changes. `tests/option6.sh`: case N (the choices reach `CATREC`), now 14 cases and 77 checks, the last two on the `README.txt` files.
+- `README.txt` at the root of `CATREC` (what the disk is, where to start, the boot menu) and in its `fzmac` folder (each file, when to use it and the command). Options 1, 2 and 6 write both; option 6 used to write none.
+
+### Changed
+- Everything is in English: the screens of the installer, the generator, the tools and the macOS programs, the entries of the OpenCore menu, comments, tests, workflows and names. The Portuguese version is v1.15 (branch `release/v1.15`); `README.pt-BR.md` stays. Old names are not read: use the files of the same version together.
+
+| Until v1.15 | Now |
+|---|---|
+| `fzmac-primeiro-boot.command` | `fzmac-first-boot.command` (choices in `fzmac-first-boot.conf`) |
+| `perfil.json`, `plano.json`, `fzmac-relatorio.json` | `profile.json`, `plan.json`, `fzmac-report.json` |
+| `LEIA-ME.txt` | `README.txt` |
+| `--menu DEVICE etapas`, `--mode etapas` | `--menu DEVICE staged`, `--mode staged` |
+| `--video tentativa`, `--video basico` | `--video try`, `--video basic` |
+| `fzmac_bootdiag.py ajustar --gravar` | `fzmac_bootdiag.py adjust --write` |
+| `tests/opcao6.sh`, `tests/perfis/`, `tests/evidencias/` | `tests/option6.sh`, `tests/profiles/`, `tests/evidence/` |
+
+- Yes/no questions take `y` or `n`.
+- SSH counts as on when the service is loaded and port 22 answers. The program tries `systemsetup -setremotelogin on` first, then `launchctl` (`load -w`, `enable` + `bootstrap`), which does not need Full Disk Access. If none turns it on and macOS answers that Full Disk Access is missing, the program opens that screen of System Settings, waits for the user to allow Terminal and goes on by itself; if Remote Login is limited to a list of users, the current user is added to it.
+- The program ends with an error code when the time zone or SSH could not be set.
+
+### Fixed
+- The question about the public key said that Enter skips it, while Enter used the key shown. It now says what Enter does, and `n` goes on without a key.
+
 ## [1.15] - 2026-12-19
 
 Option 6 works on any disk that already holds another system: the installer lists every place macOS can go, free space and partitions already created (even unformatted, as cfdisk leaves them), and the user picks by number. Answering Enter at each question builds the complete disk.

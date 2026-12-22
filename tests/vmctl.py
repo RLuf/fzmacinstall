@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall
-"""Controla remotamente a VM de teste do fzmacinstall (tela, teclado e mouse).
+"""Remotely controls the fzmacinstall test VM (screen, keyboard and mouse).
 
-Uso: SSHPASS=... vmctl.py [--dir DIR] COMANDO...
-  shot ARQUIVO.png       salva a tela
-  wait SEGUNDOS          espera
-  key K [K...]           teclas no formato do QEMU (ret, ctrl-f2, meta_l-q)
-  type TEXTO             digita um texto
-  click X Y              clique absoluto em pixels da tela
-  mon COMANDO            comando HMP, imprime a resposta
-Os comandos rodam em sequência; variáveis: VM_HOST, VM_PORT, VM_USER.
+Usage: SSHPASS=... vmctl.py [--dir DIR] COMMAND...
+  shot FILE.png          saves the screen
+  wait SECONDS           waits
+  key K [K...]           keys in the QEMU format (ret, ctrl-f2, meta_l-q)
+  type TEXT              types a text
+  click X Y              absolute click in screen pixels
+  mon COMMAND            HMP command, prints the answer
+The commands run in sequence; variables: VM_HOST, VM_PORT, VM_USER.
 """
 import json
 import os
@@ -109,7 +109,7 @@ class Vm:
         time.sleep(1)
         data = self.read_file(remote)
         self.size = ppm_to_png(data, path)
-        print("tela %dx%d -> %s" % (self.size[0], self.size[1], path))
+        print("screen %dx%d -> %s" % (self.size[0], self.size[1], path))
 
     def keys(self, names, delay=0.08):
         script = "\n".join("sendkey " + n for n in names) + "\n"
@@ -163,7 +163,7 @@ def main():
                 names.append(args.pop(0))
             vm.keys(names)
         else:
-            raise SystemExit("comando desconhecido: " + cmd)
+            raise SystemExit("unknown command: " + cmd)
 
 
 if __name__ == "__main__":

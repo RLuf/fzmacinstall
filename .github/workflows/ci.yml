@@ -17,14 +17,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: bash -n
-        run: bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command tools/package.sh tests/opcao6.sh
+        run: bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-first-boot.command mac/fzmac-sequoia.command mac/fzmac-ssh.command tools/package.sh tools/package-ssh.sh tests/option6.sh tests/first-boot.sh
       - name: shellcheck
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
-          shellcheck -S warning fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command tools/package.sh tests/opcao6.sh
+          shellcheck -S warning fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-first-boot.command mac/fzmac-sequoia.command mac/fzmac-ssh.command tools/package.sh tools/package-ssh.sh tests/option6.sh tests/first-boot.sh
 
   python:
-    name: Python (compilação e plan nos perfis)
+    name: Python (compile, and plan on the profiles)
     runs-on: ubuntu-24.04
     strategy:
       matrix:
@@ -34,25 +34,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: py_compile (avisos viram erro)
+      - name: py_compile (warnings are errors)
         run: python -W error -m py_compile fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_issue.py
-      - name: plan em todos os perfis
-        run: for p in tests/perfis/*.json; do echo "== $p"; python fzmac_hw.py plan --profile "$p" >/dev/null; done
+      - name: plan on every profile
+        run: for p in tests/profiles/*.json; do echo "== $p"; python fzmac_hw.py plan --profile "$p" >/dev/null; done
 
   option6:
-    name: Opção 6 num disco de imagem (FAT32)
+    name: Option 6 on a disk image (FAT32)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: ferramentas
+      - name: tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq gdisk fdisk dosfstools
-      - name: tests/opcao6.sh
-        run: sudo tests/opcao6.sh
-      - name: tests/opcao6.sh, tabela escrita pelo sfdisk
-        run: sudo FZ_GPT_TOOL=sfdisk tests/opcao6.sh
+      - name: tests/option6.sh
+        run: sudo tests/option6.sh
+      - name: tests/option6.sh, table written by sfdisk
+        run: sudo FZ_GPT_TOOL=sfdisk tests/option6.sh
 
   package:
-    name: Empacotar (teste)
+    name: Package (test)
     runs-on: ubuntu-24.04
     needs: [shell, python, option6]
     steps:

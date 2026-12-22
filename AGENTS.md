@@ -9,13 +9,15 @@ Instructions for AI agents working on this repository.
 
 - `fzmacinstall.sh` (bash, runs as root): menu (install, switch the OpenCore menu, build the issue bundle), disk checks, partitioning, writing with read-back and VM. Option 6 (`mode_free`) lists the destinations of a disk in use (free blocks and partitions not in use, even unformatted), lets the user pick where `MACOS` and `CATREC` go, and can write OpenCore into the EFI partition that disk already has (`esp_open`, `esp_plan`, `esp_write`, `register_oc_option`): only `EFI/OC` is written there, after the whole EFI partition is copied to the work folder and the copy is checked. The GPT layer (`gpt_tool`, `pt_rows`, `pt_free`, `pt_new`, `pt_del`, `pt_set`, `pt_verify`, `pt_backup`) reads the table with `sfdisk --json` and writes it with `sgdisk` when `sgdisk_works` passes, otherwise with `sfdisk`; `pt_backup` stops the installer when the copy of the table does not restore the same partitions.
 - `fzmac_hw.py` (Python 3.7+, standard library only): `--identity-from`, `collect`, `plan`, `build`, `validate`, `menu`, `ai-review`.
-- `fzmac_bootdiag.py` (Python 3.7+, stdlib): `logs` and `ajustar` (`slide`, `ProvideMaxSlide`, `ForceExitBootServices`).
+- `fzmac_bootdiag.py` (Python 3.7+, stdlib): `logs` and `adjust` (`slide`, `ProvideMaxSlide`, `ForceExitBootServices`).
 - `fzmac_video_exp.py` (Python 3.7+, stdlib): `make`, `arm`, `remove` for a GPU experiment in an isolated `EFI/OCX` instance.
 - `fzmac_issue.py` (Python 3.7+, stdlib): `pack`, `stages`, `warning` for the diagnostic bundle and the optional GitHub issue URL.
-- `mac/fzmac-issue.command`, `mac/fzmac-primeiro-boot.command` and `mac/fzmac-sequoia.command`: scripts to run on the installed macOS (report, first-boot setup of time zone/name/SSH, exact Sequoia version onto a partition).
+- `mac/README.txt` goes to the `fzmac` folder of `CATREC`, and `catrec_readme` in the installer writes the `README.txt` at its root; both are plain ASCII. A new file in `mac/` gets its entry in `mac/README.txt`.
+- `mac/fzmac-issue.command`, `mac/fzmac-first-boot.command` and `mac/fzmac-sequoia.command`: scripts to run on the installed macOS (report, first-boot setup of time zone/name/SSH, exact Sequoia version onto a partition). `mac/fzmac-ssh.command` holds the SSH functions, is sourced by the first-boot script and also works alone (`fzmacinstall sshd start|stop|status`). `first_boot_setup` in the installer writes the choices to `fzmac-first-boot.conf` on `CATREC` (`MODE=auto|ask`, `SSH=yes|no`, `TIMEZONE`, `NAME`); the first-boot script turns SSH on without asking only when the file says `SSH=yes`.
 
 ## Working rules
 
+- Everything the user or a contributor reads is in English: screens, file names, configuration keys, commands, comments, tests and workflows. `README.pt-BR.md` is the Portuguese README. The last version with Portuguese screens is v1.15 (branch `release/v1.15`).
 - Read the code before changing it. Change only what is needed and check with tests.
 - Do not use names or paths tied to a single machine.
 - Explain decisions in the code with short comments (source: Dortania guide, OpenCore documentation or the specific kext).
@@ -26,27 +28,29 @@ Instructions for AI agents working on this repository.
 ## Tests
 
 ```bash
-bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-primeiro-boot.command mac/fzmac-sequoia.command
+bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-first-boot.command mac/fzmac-sequoia.command tests/first-boot.sh
 python3 -m py_compile fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_issue.py
-for p in tests/perfis/*.json; do python3 fzmac_hw.py plan --profile "$p"; done
-sudo tests/opcao6.sh        # option 6 on a 3 GiB disk image, with a test firmware; touches no real disk
-sudo FZ_GPT_TOOL=sfdisk tests/opcao6.sh   # the same cases with the table written by sfdisk
+for p in tests/profiles/*.json; do python3 fzmac_hw.py plan --profile "$p"; done
+sudo tests/option6.sh        # option 6 on a 3 GiB disk image, with a test firmware; touches no real disk
+sudo FZ_GPT_TOOL=sfdisk tests/option6.sh   # the same cases with the table written by sfdisk
 ```
 
-Any change to `mode_free` or to the functions it calls must keep `tests/opcao6.sh` passing and add a check for the new behavior. In a container without a FAT driver, `FZ_TEST_NO_FAT=1` swaps FAT for ext4 inside the test only.
+Any change to `mac/fzmac-first-boot.command` or `mac/fzmac-ssh.command` must keep `tests/first-boot.sh` passing (it changes the machine; `.github/workflows/first-boot.yml` runs it on `macos-15`).
+
+Any change to `mode_free` or to the functions it calls must keep `tests/option6.sh` passing and add a check for the new behavior. In a container without a FAT driver, `FZ_TEST_NO_FAT=1` swaps FAT for ext4 inside the test only.
 
 Build and validate a test EFI (reuses or downloads OpenCore and the kexts into the cache):
 
 ```bash
 python3 fzmac_hw.py build \
-  --profile tests/evidencias/pop-real/perfil-usado.json \
-  --acpi-dir tests/evidencias/pop-real/acpi-linux \
+  --profile tests/evidence/pop-real/profile-used.json \
+  --acpi-dir tests/evidence/pop-real/acpi-linux \
   --os catalina --i2c-hid --hfs apple --max-slide 154 --xosi \
-  --out /tmp/efi-teste --cache /tmp/fzmac-cache
-python3 fzmac_hw.py validate --efi /tmp/efi-teste --sample /tmp/fzmac-cache/oc-*/Docs/Sample.plist
+  --out /tmp/efi-test --cache /tmp/fzmac-cache
+python3 fzmac_hw.py validate --efi /tmp/efi-test --sample /tmp/fzmac-cache/oc-*/Docs/Sample.plist
 ```
 
-Real-hardware evidence lives in `tests/evidencias/pop-real/`. The knowledge base of the specialist agent lives in `tests/agente/kb/`.
+Real-hardware evidence lives in `tests/evidence/pop-real/`. The knowledge base of the specialist agent lives in `tests/agente/kb/`.
 
 ## Standing rules (Roger Luft, 2026-12-17)
 
