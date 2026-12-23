@@ -6,6 +6,7 @@
 **Bootable external macOS disk (official Apple recovery + OpenCore) with an OpenCore EFI generated for the target machine's own hardware**
 
 [![macOS Catalina 10.15.7 verified](https://img.shields.io/badge/Verified-macOS%20Catalina%2010.15.7-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/RLuf/fzmacinstall)
+[![macOS Sequoia 15.8.5 verified](https://img.shields.io/badge/Verified-macOS%20Sequoia%2015.8.5-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/RLuf/fzmacinstall)
 [![OpenCore 1.0.8](https://img.shields.io/badge/OpenCore-1.0.8-4c1?style=flat-square)](https://github.com/RLuf/fzmacinstall)
 [![ocvalidate No issues found](https://img.shields.io/badge/ocvalidate-No%20issues%20found-2ea043?style=flat-square)](https://github.com/RLuf/fzmacinstall)
 [![Host Linux bash + Python 3.7+](https://img.shields.io/badge/Host-Linux%20%C2%B7%20bash%20%C2%B7%20Python%203.7%2B%20stdlib-0969da?style=flat-square&logo=linux&logoColor=white)](https://github.com/RLuf/fzmacinstall)
@@ -33,6 +34,7 @@ The rules follow the [Dortania OpenCore Install Guide](https://dortania.github.i
 | Check | Result |
 |---|---|
 | **Real hardware baseline (Nov 13, 2026)** | Lenovo IdeaPad 1 `82X5`, Ryzen 5 7520U, Radeon 610M: **macOS Catalina 10.15.7** installed and running from a USB SSD with framebuffer video, audio, microphone, USB Ethernet, iCloud and Apple ID |
+| **Internal disk beside Linux (Dec 22, 2026)** | Same IdeaPad 1 `82X5`, internal NVMe that already held Deepin, prepared by **option 6** of v1.15 (`CATREC` + `MACOS` in the free space, OpenCore in the EFI partition the disk already had, table written by `sfdisk`): **macOS Sequoia 15.8.5 (24H350)** installed from Apple's recovery and running, with audio and USB Ethernet. Generated EFI: OpenCore 1.0.8, 14 kexts, 2 SSDTs, `ocvalidate` clean. For the installation, `ProvideMaxSlide` was set to `154` and the internal Realtek Wi-Fi entries were turned off in `config.plist`; the recovery reached the network through a USB Ethernet adapter (RTL8153) on a USB hub |
 | **Real Intel build (Nov 27, 2026)** | `walker02-real.json` (i3-9100F, H310) for Catalina: **OpenCore 1.0.8**, **5 kexts**, **4 SSDTs**, internal validation clean, `ocvalidate`: **`No issues found`**, `fzmac_hw.py validate`: no problems |
 | **Planner coverage** | `fzmac_hw.py plan` returns `0` on **all 6 profiles** in [`tests/profiles/`](tests/profiles/) |
 | **Boot diagnostics** | `fzmac_bootdiag.py logs` read the **12 real OpenCore logs** in [`tests/evidence/pop-real/`](tests/evidence/pop-real/) |
@@ -47,6 +49,7 @@ The rules follow the [Dortania OpenCore Install Guide](https://dortania.github.i
 |---|---|---|
 | Catalina 10.15.7 install and boot from a USB SSD (IdeaPad 1 `82X5`) | ✅ | Real hardware, Nov 13 |
 | Framebuffer video (no acceleration), audio, microphone, USB Ethernet, iCloud, Apple ID | ✅ | Real hardware, Nov 13 |
+| Sequoia 15.8.5 (24H350) install and boot from the internal NVMe, next to Linux, through option 6 (IdeaPad 1 `82X5`); audio and USB Ethernet | ✅ | Real hardware, Dec 22 |
 | Per-component plan with no hard hardware rejection (6 test profiles, incl. `pv01-real.json` with `--platform comet`) | ✅ | Offline |
 | EFI build + `fzmac_hw.py validate` + `ocvalidate` (OpenCore 1.0.8) | ✅ | Offline (`walker02-real.json`; `pop-real` profile with ACPI tables) |
 | Custom `SSDT-CPUR-FZ`, `SSDT-I2CSTA-FZ` and `SSDT-XOSI` generation from the target's ACPI tables | ✅ | Offline (`pop-real` build) |
@@ -65,7 +68,7 @@ The rules follow the [Dortania OpenCore Install Guide](https://dortania.github.i
 | `README.txt` at the root of `CATREC` (what the disk is and where to start) and in its `fzmac` folder (each file, when to use it and the command), with option 1, 2 or 6 |
 | `mac/fzmac-first-boot.command` (time zone, Mac name and SSH chosen once in the installer; on macOS it asks only for the administrator password) |
 
-> **macOS versions:** the installer offers High Sierra through Sequoia (board-IDs from OpenCorePkg 1.0.8 `recovery_urls.txt`), and states on screen that **Catalina is the only version tested end to end**.
+> **macOS versions:** the installer offers High Sierra through Sequoia (board-IDs from OpenCorePkg 1.0.8 `recovery_urls.txt`), **Installed end to end on real hardware: Catalina 10.15.7 (Nov 13, 2026) and Sequoia 15.8.5 (Dec 22, 2026).** Problems seen during the Sequoia installation, and what to do, are in the [Hackintosh troubleshooting](https://github.com/RLuf/hackintosh-radeon-610m-sequoia/blob/main/docs/TROUBLESHOOTING.md) guide.
 
 ---
 
@@ -254,9 +257,13 @@ python3 fzmac_bootdiag.py logs --oc /path/to/EFI-root  # classify OpenCore boot 
 
 ## Related Repositories
 
-- [**RLuf/hackintosh-radeon-610m-sequoia**](https://github.com/RLuf/hackintosh-radeon-610m-sequoia): Metal 3D and GPU-composited display for the Radeon 610M under macOS Sequoia 15.8.1, on the same Lenovo IdeaPad 1 `82X5` this installer first set up. That driver lives in its own repository; `fzmacinstall` itself still builds the 610M with basic framebuffer video.
+- [**RLuf/hackintosh-radeon-610m-sequoia**](https://github.com/RLuf/hackintosh-radeon-610m-sequoia): Metal 3D and GPU-composited display for the Radeon 610M under macOS Sequoia, on the same Lenovo IdeaPad 1 `82X5` this installer first set up. Driver v0044 runs with Metal on the Sequoia 15.8.5 installed by this tool (Dec 23, 2026). That driver lives in its own repository; `fzmacinstall` itself still builds the 610M with basic framebuffer video.
 - [**RLuf/fzmacscript**](https://github.com/RLuf/fzmacscript): legacy Mac OS X 10.6 on Proxmox VE virtual machines.
 
 ---
 
 fzmacinstall by **Roger Luft** ([@RLuf](https://github.com/RLuf)) · [GPL-2.0](LICENSE) · authorship in [AUTHORS.md](AUTHORS.md) · credits in [CREDITS.md](CREDITS.md) · source: <https://github.com/RLuf/fzmacinstall>
+
+---
+
+RECOMMENDATION: To make research, lookups and fast switching between models, programs and agents easier — try building incredible automations with proactive, reactive agents — I use and recommend, as an extension developer and contributor, RAYCAST for Windows/Mac: https://raycast.com/?via=rlufree

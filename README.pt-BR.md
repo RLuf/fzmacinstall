@@ -6,6 +6,7 @@
 **Disco externo bootável com macOS (recovery oficial da Apple + OpenCore) e EFI do OpenCore gerada para o hardware da própria máquina de destino**
 
 [![macOS Catalina 10.15.7 verificado](https://img.shields.io/badge/Verificado-macOS%20Catalina%2010.15.7-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/RLuf/fzmacinstall)
+[![macOS Sequoia 15.8.5 verificado](https://img.shields.io/badge/Verificado-macOS%20Sequoia%2015.8.5-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/RLuf/fzmacinstall)
 [![OpenCore 1.0.8](https://img.shields.io/badge/OpenCore-1.0.8-4c1?style=flat-square)](https://github.com/RLuf/fzmacinstall)
 [![ocvalidate No issues found](https://img.shields.io/badge/ocvalidate-No%20issues%20found-2ea043?style=flat-square)](https://github.com/RLuf/fzmacinstall)
 [![Host Linux bash + Python 3.7+](https://img.shields.io/badge/Host-Linux%20%C2%B7%20bash%20%C2%B7%20Python%203.7%2B%20stdlib-0969da?style=flat-square&logo=linux&logoColor=white)](https://github.com/RLuf/fzmacinstall)
@@ -35,6 +36,7 @@ As regras seguem o [OpenCore Install Guide da Dortania](https://dortania.github.
 | Verificação | Resultado |
 |---|---|
 | **Base no hardware real (13/11/2026)** | Lenovo IdeaPad 1 `82X5`, Ryzen 5 7520U, Radeon 610M: **macOS Catalina 10.15.7** instalado e rodando a partir de SSD USB, com vídeo em framebuffer, som, microfone, rede por adaptador USB, iCloud e Apple ID |
+| **Disco interno ao lado do Linux (22/12/2026)** | Mesmo IdeaPad 1 `82X5`, NVMe interno que já tinha o Deepin, preparado pela **opção 6** da v1.15 (`CATREC` + `MACOS` no espaço livre, OpenCore na partição EFI que o disco já tinha, tabela escrita pelo `sfdisk`): **macOS Sequoia 15.8.5 (24H350)** instalado pelo recovery da Apple e rodando, com som e rede USB. EFI gerada: OpenCore 1.0.8, 14 kexts, 2 SSDTs, `ocvalidate` sem erros. Para a instalação, o `ProvideMaxSlide` foi posto em `154` e as entradas do Wi-Fi Realtek interno foram desligadas no `config.plist`; o recovery chegou à rede por um adaptador de rede USB (RTL8153) ligado em um hub USB |
 | **Build de Intel real (27/11/2026)** | `walker02-real.json` (i3-9100F, H310) para Catalina: **OpenCore 1.0.8**, **5 kexts**, **4 SSDTs**, validação interna limpa, `ocvalidate`: **`No issues found`**, `fzmac_hw.py validate`: nenhum problema |
 | **Cobertura do planejador** | `fzmac_hw.py plan` retorna `0` nos **6 perfis** de [`tests/profiles/`](tests/profiles/) |
 | **Diagnóstico de boot** | `fzmac_bootdiag.py logs` leu os **12 logs reais do OpenCore** em [`tests/evidence/pop-real/`](tests/evidence/pop-real/) |
@@ -49,6 +51,7 @@ As regras seguem o [OpenCore Install Guide da Dortania](https://dortania.github.
 |---|---|---|
 | Instalação e boot do Catalina 10.15.7 a partir de SSD USB (IdeaPad 1 `82X5`) | ✅ | Hardware real, 13/11 |
 | Vídeo em framebuffer (sem aceleração), som, microfone, rede USB, iCloud, Apple ID | ✅ | Hardware real, 13/11 |
+| Instalação e boot do Sequoia 15.8.5 (24H350) no NVMe interno, ao lado do Linux, pela opção 6 (IdeaPad 1 `82X5`); som e rede USB | ✅ | Hardware real, 22/12 |
 | Plano por componente sem recusa por hardware (6 perfis de teste, incluindo `pv01-real.json` com `--platform comet`) | ✅ | Offline |
 | Build da EFI + `fzmac_hw.py validate` + `ocvalidate` (OpenCore 1.0.8) | ✅ | Offline (`walker02-real.json`; perfil `pop-real` com tabelas ACPI) |
 | Geração de `SSDT-CPUR-FZ`, `SSDT-I2CSTA-FZ` e `SSDT-XOSI` a partir das tabelas ACPI do destino | ✅ | Offline (build do `pop-real`) |
@@ -67,7 +70,7 @@ As regras seguem o [OpenCore Install Guide da Dortania](https://dortania.github.
 | `README.txt` na raiz da `CATREC` (o que é o disco e por onde começar) e na pasta `fzmac` (cada arquivo, quando usar e o comando), nas opções 1, 2 e 6 |
 | `mac/fzmac-first-boot.command` (fuso, nome do Mac e SSH escolhidos uma vez no instalador; no macOS ele pede só a senha de administrador) |
 
-> **Versões do macOS:** o instalador oferece do High Sierra ao Sequoia (board-IDs do `recovery_urls.txt` do OpenCorePkg 1.0.8) e avisa na tela que **o Catalina é a única versão já testada de ponta a ponta**.
+> **Versões do macOS:** o instalador oferece do High Sierra ao Sequoia (board-IDs do `recovery_urls.txt` do OpenCorePkg 1.0.8). **Instalados de ponta a ponta em hardware real: Catalina 10.15.7 (13/11/2026) e Sequoia 15.8.5 (22/12/2026).** Os problemas vistos na instalação do Sequoia, e o que fazer, estão no guia [Hackintosh troubleshooting](https://github.com/RLuf/hackintosh-radeon-610m-sequoia/blob/main/docs/TROUBLESHOOTING.md) (em inglês).
 
 ---
 
@@ -256,9 +259,13 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 
 ## Repositórios Relacionados
 
-- [**RLuf/hackintosh-radeon-610m-sequoia**](https://github.com/RLuf/hackintosh-radeon-610m-sequoia): Metal 3D e composição de tela pela GPU na Radeon 610M no macOS Sequoia 15.8.1, no mesmo Lenovo IdeaPad 1 `82X5` que este instalador preparou primeiro. Esse driver fica no repositório dele; o `fzmacinstall` em si continua gerando a 610M com vídeo básico em framebuffer.
+- [**RLuf/hackintosh-radeon-610m-sequoia**](https://github.com/RLuf/hackintosh-radeon-610m-sequoia): Metal 3D e composição de tela pela GPU na Radeon 610M no macOS Sequoia, no mesmo Lenovo IdeaPad 1 `82X5` que este instalador preparou primeiro. O driver v0044 roda com Metal no Sequoia 15.8.5 instalado por esta ferramenta (23/12/2026). Esse driver fica no repositório dele; o `fzmacinstall` em si continua gerando a 610M com vídeo básico em framebuffer.
 - [**RLuf/fzmacscript**](https://github.com/RLuf/fzmacscript): Mac OS X 10.6 legado em máquinas virtuais no Proxmox VE.
 
 ---
 
 fzmacinstall, de **Roger Luft** ([@RLuf](https://github.com/RLuf)) · [GPL-2.0](LICENSE) · autoria em [AUTHORS.md](AUTHORS.md) · créditos em [CREDITS.md](CREDITS.md) · fonte: <https://github.com/RLuf/fzmacinstall>
+
+---
+
+RECOMMENDATION: To make research, lookups and fast switching between models, programs and agents easier — try building incredible automations with proactive, reactive agents — I use and recommend, as an extension developer and contributor, RAYCAST for Windows/Mac: https://raycast.com/?via=rlufree

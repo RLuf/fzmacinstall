@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Documentation (2026-12-23)
+
+The installer is unchanged (v1.16).
+
+- `README.md` and `README.pt-BR.md`: macOS Sequoia 15.8.5 (24H350) installed from Apple's recovery on the internal NVMe of the IdeaPad 1 `82X5`, next to Deepin, through option 6 of v1.15 (Dec 22, 2026), with the settings used; Catalina 10.15.7 and Sequoia 15.8.5 are the versions installed end to end; link to the Hackintosh troubleshooting guide of the Radeon 610M repository; driver v0044 with Metal on that Sequoia.
+- The recommendation text closes both READMEs.
+
 ## [1.16] - 2026-12-22
 
 Everything in English, a `README.txt` on the disk that says what it is and where to start, and the first boot of macOS set up without questions, with SSH.
