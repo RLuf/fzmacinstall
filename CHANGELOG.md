@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- `CITATION.cff`, `README.md` and `README.pt-BR.md`: DOI of the Zenodo record, `10.5281/zenodo.25739039`, valid for all versions.
+
 ## [1.17] - 2026-12-29
 
 Documentation release: the installer works as in v1.16.

@@ -11,6 +11,7 @@ authors:
   alias: RLuf
   orcid: https://orcid.org/0009-0002-1370-7278
   website: https://about.rogerluft.com.br/?lang=en
+doi: 10.5281/zenodo.25739039
 repository-code: https://github.com/RLuf/fzmacinstall
 license: GPL-2.0-only
 keywords:

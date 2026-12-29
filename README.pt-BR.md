@@ -12,6 +12,7 @@
 [![Host Linux bash + Python 3.7+](https://img.shields.io/badge/Host-Linux%20%C2%B7%20bash%20%C2%B7%20Python%203.7%2B%20stdlib-0969da?style=flat-square&logo=linux&logoColor=white)](https://github.com/RLuf/fzmacinstall)
 [![Intel + AMD](https://img.shields.io/badge/CPU-Intel%20%2B%20AMD%20(AMD%20Vanilla)-ED1C24?style=flat-square)](https://github.com/RLuf/fzmacinstall)
 [![License GPL-2.0](https://img.shields.io/badge/License-GPL--2.0-0969da?style=flat-square)](LICENSE)
+[![DOI 10.5281/zenodo.25739039](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25739039-0969da?style=flat-square)](https://doi.org/10.5281/zenodo.25739039)
 
 🌐 [English](README.md) · **Português (Brasil)**
 
@@ -231,7 +232,7 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 | [`AGENTS.md`](AGENTS.md) | Regras e comandos de teste para agentes de IA no repositório |
 | [`AUTHORS.md`](AUTHORS.md) | Autoria e direitos autorais, e o que uma redistribuição tem de manter |
 | [`CREDITS.md`](CREDITS.md) | Componentes de terceiros, origens e licenças |
-| [`CITATION.cff`](CITATION.cff) · [`.zenodo.json`](.zenodo.json) | Como citar o projeto: autor, ORCID, licença e origens; dados do registro no Zenodo |
+| [`CITATION.cff`](CITATION.cff) · [`.zenodo.json`](.zenodo.json) | Como citar o projeto: autor, ORCID, licença e origens; dados do registro no Zenodo. DOI de todas as versões: [10.5281/zenodo.25739039](https://doi.org/10.5281/zenodo.25739039) |
 
 ---
 
