@@ -15,7 +15,7 @@ rm -rf "$DIST"; mkdir -p "$DIST"
 
 # the installer looks for the tools and the mac/ folder next to itself (dirname of fzmacinstall.sh)
 FILES=(fzmacinstall.sh fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_issue.py mac
-       README.md README.pt-BR.md CHANGELOG.md AUTHORS.md CREDITS.md LICENSE)
+       README.md README.pt-BR.md CHANGELOG.md AUTHORS.md CREDITS.md CITATION.cff .zenodo.json LICENSE)
 
 P="$STAGE/fzmacinstall-$VER"
 mkdir -p "$P"

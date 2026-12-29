@@ -26,7 +26,7 @@ if [[ ${1:-} == sshd ]]; then
     exec bash "$(cd "$(dirname "$0")" && pwd)/mac/fzmac-ssh.command" "$@"
 fi
 
-VERSION=1.16
+VERSION=1.17
 OSK='ourhardworkbythesewordsguardedpleasedontsteal(c)AppleComputerInc'
 CATALINA_BOARD='Mac-00BE6ED71E35EB86'
 # Board-ID of the Sequoia (15) recovery: Dortania installation guide, macrecovery.py
