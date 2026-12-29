@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 # Fontes consultadas em 2026-11-10
 
 ## Lidas diretamente (arquivo bruto)

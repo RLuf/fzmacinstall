@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 # alcid=1 não existe para o ALC257
 
 - id: KB-0006

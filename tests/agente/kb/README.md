@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 # Base de conhecimento fzmacinstall
 
 Formato pensado para busca (RAG): uma entrada por problema, sempre com **sintoma, causa, correção, resultado, fontes**.

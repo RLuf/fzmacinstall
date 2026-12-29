@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 # Radeon 610M (1002:1506, Mendocino) não tem aceleração em nenhum macOS
 
 - id: KB-0001

@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 # Playbook: primeiro boot do recovery em notebook AMD sem aceleração (LENOVO 82X5)
 
 - data: 2026-11-10

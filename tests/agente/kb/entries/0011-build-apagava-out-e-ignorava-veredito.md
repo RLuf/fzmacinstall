@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 # build fazia rmtree de --out sem checar e gerava EFI mesmo com veredito INVIAVEL
 
 - id: KB-0011

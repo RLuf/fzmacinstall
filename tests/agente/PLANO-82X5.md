@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 # Roteiro de execução: LENOVO 82X5 (Ryzen 5 7520U), macOS Catalina só com framebuffer, em SSD USB
 
 Data: 2026-11-10. Nada aqui foi testado em hardware. Os comandos de disco são padrão, mas não rodaram neste ambiente (sem `sgdisk`/`mkfs`).

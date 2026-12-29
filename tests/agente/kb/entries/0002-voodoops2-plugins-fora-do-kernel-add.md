@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 # VoodooPS2Controller entra no Kernel/Add sem os PlugIns: teclado e trackpad PS/2 mortos
 
 - id: KB-0002

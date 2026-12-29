@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only | Copyright (C) 2026 Roger Luft <https://github.com/RLuf> | https://github.com/RLuf/fzmacinstall -->
 # UEFI/APFS MinDate/MinVersion = 0 esconde o volume do Catalina (e anteriores) no picker
 
 - id: KB-0003
