@@ -32,14 +32,62 @@ references:
   license: BSD-3-Clause
   notes: Bootloader and tools, downloaded at build time.
 - type: software
+  title: OpenCore Install Guide
+  authors:
+  - name: Dortania
+  repository-code: https://github.com/dortania/OpenCore-Install-Guide
+  notes: Rules the generated EFI follows.
+- type: software
+  title: Getting Started With ACPI
+  authors:
+  - name: Dortania
+  repository-code: https://github.com/dortania/Getting-Started-With-ACPI
+  notes: Prebuilt SSDTs, downloaded at build time.
+- type: software
   title: AMD Vanilla
   authors:
   - name: AMD-OSX
   repository-code: https://github.com/AMD-OSX/AMD_Vanilla
-  notes: Kernel patches for AMD processors.
+  notes: Kernel patches for AMD processors, downloaded at build time.
+- type: software
+  title: VoodooI2C
+  authors:
+  - name: VoodooI2C
+  repository-code: https://github.com/VoodooI2C/VoodooI2C
+  notes: Downloaded at build time.
+- type: software
+  title: ECEnabler
+  authors:
+  - name: 1Revenger1
+  repository-code: https://github.com/1Revenger1/ECEnabler
+  notes: Downloaded at build time.
+- type: software
+  title: HoRNDIS
+  authors:
+  - name: TomHeaven
+  repository-code: https://github.com/TomHeaven/HoRNDIS
+  notes: Downloaded at build time.
+- type: software
+  title: Realtek-AirPort-Family
+  authors:
+  - name: xnoah222
+  repository-code: https://github.com/xnoah222/Realtek-AirPort-Family
+  notes: Downloaded at build time.
+- type: software
+  title: BrcmPatchRAM (BlueToolFixup)
+  authors:
+  - name: acidanthera
+  repository-code: https://github.com/acidanthera/BrcmPatchRAM
+  notes: Downloaded at build time.
+- type: software
+  title: hp-14-em0021la-sequoia (copy of RealtekBluetoothFirmware)
+  authors:
+  - name: HarveyYasuo
+  repository-code: https://github.com/HarveyYasuo/hp-14-em0021la-sequoia
+  notes: Downloaded at build time.
 - type: software
   title: KVM-Opencore
   authors:
   - name: thenickdude
   repository-code: https://github.com/thenickdude/KVM-Opencore
-  notes: Virtual machine test profile.
+  notes: Virtual machine test profile, downloaded at build time.

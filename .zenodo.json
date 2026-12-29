@@ -29,7 +29,47 @@
       "resource_type": "software"
     },
     {
+      "identifier": "https://github.com/dortania/OpenCore-Install-Guide",
+      "relation": "references",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/dortania/Getting-Started-With-ACPI",
+      "relation": "references",
+      "resource_type": "software"
+    },
+    {
       "identifier": "https://github.com/AMD-OSX/AMD_Vanilla",
+      "relation": "references",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/VoodooI2C/VoodooI2C",
+      "relation": "references",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/1Revenger1/ECEnabler",
+      "relation": "references",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/TomHeaven/HoRNDIS",
+      "relation": "references",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/xnoah222/Realtek-AirPort-Family",
+      "relation": "references",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/acidanthera/BrcmPatchRAM",
+      "relation": "references",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/HarveyYasuo/hp-14-em0021la-sequoia",
       "relation": "references",
       "resource_type": "software"
     },

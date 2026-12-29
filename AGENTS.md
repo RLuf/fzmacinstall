@@ -67,4 +67,5 @@ Real-hardware evidence lives in `tests/evidence/pop-real/`. The knowledge base o
 - The release can also be started by hand from the `Release` workflow (Actions → Release → Run workflow, field `tag` = `vN.NN`): GitHub creates the tag on the `main` commit and publishes.
 - CI in `.github/workflows/ci.yml` (shell, Python, option 6 on a disk image, package); `dist/` is generated and is not versioned.
 - Every release version has its own branch, `release/vN.NN` (the tag's number), kept as history, versioning and backup. Before any change, make sure the branch of the current release exists on GitHub and work on a branch for the next version. `main` changes only through a pull request.
+- A project that enters or leaves `CREDITS.md`, or a change of author or license, also changes `CITATION.cff` and `.zenodo.json`; Zenodo archives every release with the data of `.zenodo.json` and gives it a permanent DOI.
 - Never version `lab/`, local history folders (`archived/`, `historico/`) or secrets.

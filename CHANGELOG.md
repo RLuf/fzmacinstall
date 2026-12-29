@@ -5,15 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.17] - 2026-12-29
+
+Documentation release: the installer works as in v1.16.
+
 ### Citation files (2026-12-29)
 
 - `CITATION.cff` and `.zenodo.json`: author, ORCID, license and third-party origins for citation and for the Zenodo record.
 - `README.md` and `README.pt-BR.md`: row for them.
-- `AUTHORS.md`: ORCID of the author.
+- `AUTHORS.md`: ORCID of the author. `AGENTS.md`: when to update these files.
+- `tools/package.sh`: the package carries both files.
+- `tests/agente/config-82X5-catalina-fbonly-REFERENCIA.plist`: the serial number, board serial, UUID and ROM of the test machine are now zeros.
 
 ### Documentation (2026-12-23)
-
-The installer is unchanged (v1.16).
 
 - `README.md` and `README.pt-BR.md`: macOS Sequoia 15.8.5 (24H350) installed from Apple's recovery on the internal NVMe of the IdeaPad 1 `82X5`, next to Deepin, through option 6 of v1.15 (Dec 22, 2026), with the settings used; Catalina 10.15.7 and Sequoia 15.8.5 are the versions installed end to end; link to the Hackintosh troubleshooting guide of the Radeon 610M repository; driver v0044 with Metal on that Sequoia.
 - The recommendation text closes both READMEs.
