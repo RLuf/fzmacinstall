@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Roger Luft <https://github.com/RLuf>
+cff-version: 1.2.0
+message: If you use this software, please cite it using the metadata from this file.
+type: software
+title: 'fzmacinstall: bootable macOS disk with an OpenCore EFI generated for the target hardware'
+abstract: 'Linux installer by Roger Luft that prepares a bootable macOS disk with the official Apple recovery and OpenCore, and generates an OpenCore EFI from the hardware profile of the target machine. Written with Fabio (Claude, Anthropic) as co-author, as the source headers state. OpenCore, the kexts and the Apple recovery are downloaded from their own releases and are not redistributed. Full credits and licenses: AUTHORS.md and CREDITS.md.'
+authors:
+- given-names: Roger
+  family-names: Luft
+  alias: RLuf
+  orcid: https://orcid.org/0009-0002-1370-7278
+  website: https://about.rogerluft.com.br/?lang=en
+repository-code: https://github.com/RLuf/fzmacinstall
+license: GPL-2.0-only
+keywords:
+- hackintosh
+- macOS
+- OpenCore
+- EFI
+- installer
+- Linux
+- macOS Sequoia
+- AMD
+- Intel
+references:
+- type: software
+  title: OpenCorePkg
+  authors:
+  - name: acidanthera
+  repository-code: https://github.com/acidanthera/OpenCorePkg
+  license: BSD-3-Clause
+  notes: Bootloader and tools, downloaded at build time.
+- type: software
+  title: AMD Vanilla
+  authors:
+  - name: AMD-OSX
+  repository-code: https://github.com/AMD-OSX/AMD_Vanilla
+  notes: Kernel patches for AMD processors.
+- type: software
+  title: KVM-Opencore
+  authors:
+  - name: thenickdude
+  repository-code: https://github.com/thenickdude/KVM-Opencore
+  notes: Virtual machine test profile.

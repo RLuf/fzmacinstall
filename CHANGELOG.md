@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Citation files (2026-12-29)
+
+- `CITATION.cff` and `.zenodo.json`: author, ORCID, license and third-party origins for citation and for the Zenodo record.
+- `README.md` and `README.pt-BR.md`: row for them.
+- `AUTHORS.md`: ORCID of the author.
+
 ### Documentation (2026-12-23)
 
 The installer is unchanged (v1.16).
