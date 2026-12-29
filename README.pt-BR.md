@@ -231,6 +231,7 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 | [`AGENTS.md`](AGENTS.md) | Regras e comandos de teste para agentes de IA no repositório |
 | [`AUTHORS.md`](AUTHORS.md) | Autoria e direitos autorais, e o que uma redistribuição tem de manter |
 | [`CREDITS.md`](CREDITS.md) | Componentes de terceiros, origens e licenças |
+| [`CITATION.cff`](CITATION.cff) · [`.zenodo.json`](.zenodo.json) | Como citar o projeto: autor, ORCID, licença e origens; dados do registro no Zenodo |
 
 ---
 

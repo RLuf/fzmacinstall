@@ -229,6 +229,7 @@ python3 fzmac_bootdiag.py logs --oc /path/to/EFI-root  # classify OpenCore boot 
 | [`AGENTS.md`](AGENTS.md) | Rules and test commands for AI agents working on the repository |
 | [`AUTHORS.md`](AUTHORS.md) | Authorship and copyright, and what a redistribution must keep |
 | [`CREDITS.md`](CREDITS.md) | Third-party components, origins and licenses |
+| [`CITATION.cff`](CITATION.cff) · [`.zenodo.json`](.zenodo.json) | How to cite the project: author, ORCID, license and origins; data of the Zenodo record |
 
 ---
 

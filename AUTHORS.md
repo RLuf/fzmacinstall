@@ -6,6 +6,7 @@
 **Roger Luft** — author and copyright holder of fzmacinstall: the installer (`fzmacinstall.sh`), the hardware collector and OpenCore EFI generator (`fzmac_hw.py`), the boot diagnosis, video experiment and issue tools, the macOS utilities under `mac/`, the tests and the documentation in this repository.
 
 - Site: <https://about.rogerluft.com.br/?lang=en>
+- ORCID: <https://orcid.org/0009-0002-1370-7278>
 - GitHub: [@RLuf](https://github.com/RLuf) · [GitHub Sponsors](https://github.com/sponsors/RLuf)
 - Home of the project: <https://github.com/RLuf/fzmacinstall>
 

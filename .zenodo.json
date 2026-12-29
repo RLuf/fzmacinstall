@@ -1,0 +1,42 @@
+{
+  "title": "fzmacinstall: bootable macOS disk with an OpenCore EFI generated for the target hardware",
+  "description": "<p>Linux installer by Roger Luft that prepares a bootable macOS disk with the official Apple recovery and OpenCore, and generates an OpenCore EFI from the hardware profile of the target machine.</p><p>Written with Fabio (Claude, Anthropic) as co-author, as the source headers state. OpenCore, the kexts and the Apple recovery are downloaded from their own releases and are not redistributed. Full credits and licenses: AUTHORS.md and CREDITS.md.</p>",
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "gpl-2.0-only",
+  "language": "eng",
+  "creators": [
+    {
+      "name": "Luft, Roger",
+      "orcid": "0009-0002-1370-7278"
+    }
+  ],
+  "keywords": [
+    "hackintosh",
+    "macOS",
+    "OpenCore",
+    "EFI",
+    "installer",
+    "Linux",
+    "macOS Sequoia",
+    "AMD",
+    "Intel"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/acidanthera/OpenCorePkg",
+      "relation": "references",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/AMD-OSX/AMD_Vanilla",
+      "relation": "references",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/thenickdude/KVM-Opencore",
+      "relation": "references",
+      "resource_type": "software"
+    }
+  ]
+}
