@@ -57,7 +57,7 @@ As regras seguem o [OpenCore Install Guide da Dortania](https://dortania.github.
 | Build da EFI + `fzmac_hw.py validate` + `ocvalidate` (OpenCore 1.0.8) | ✅ | Offline (`walker02-real.json`; perfil `pop-real` com tabelas ACPI) |
 | Geração de `SSDT-CPUR-FZ`, `SSDT-I2CSTA-FZ` e `SSDT-XOSI` a partir das tabelas ACPI do destino | ✅ | Offline (build do `pop-real`) |
 | Modos de menu `staged` e `manual`, `fzmac_issue.py pack`, `--identity-from` (serial/MLB/UUID/ROM mantidos) | ✅ | Offline (testes locais, 15/11) |
-| Opção 6 num disco de imagem: espaço livre, partições criadas antes (até sem formato) ou divididas, tabela escrita pelo `sgdisk` ou pelo `sfdisk`, cópia da GPT conferida, OpenCore gravado na partição EFI existente, opção de boot no fim da ordem (`tests/option6.sh`, 14 casos, 77 verificações) | ✅ | CI (dispositivo de loop, FAT32) |
+| Opção 6 num disco de imagem: espaço livre, partições criadas antes (até sem formato) ou divididas, tabela escrita pelo `sgdisk` ou pelo `sfdisk`, cópia da GPT conferida, OpenCore gravado na partição EFI existente, opção de boot no fim da ordem (`tests/option6.sh`, 14 casos, 83 verificações) | ✅ | CI (dispositivo de loop, FAT32) |
 
 | Também incluído |
 |---|
@@ -71,7 +71,7 @@ As regras seguem o [OpenCore Install Guide da Dortania](https://dortania.github.
 | `README.txt` na raiz da `CATREC` (o que é o disco e por onde começar) e na pasta `fzmac` (cada arquivo, quando usar e o comando), nas opções 1, 2 e 6 |
 | `mac/fzmac-first-boot.command` (fuso, nome do Mac e SSH escolhidos uma vez no instalador; no macOS ele pede só a senha de administrador) |
 
-> **Versões do macOS:** o instalador oferece do High Sierra ao Sequoia (board-IDs do `recovery_urls.txt` do OpenCorePkg 1.0.8). **Instalados de ponta a ponta em hardware real: Catalina 10.15.7 (13/11/2026) e Sequoia 15.8.5 (22/12/2026).** Os problemas vistos na instalação do Sequoia, e o que fazer, estão no guia [Hackintosh troubleshooting](https://github.com/RLuf/hackintosh-radeon-610m-sequoia/blob/main/docs/TROUBLESHOOTING.md) (em inglês).
+> **Versões do macOS:** o instalador oferece do High Sierra ao Sequoia (board-IDs do `recovery_urls.txt` do OpenCorePkg 1.0.8). **Instalados de ponta a ponta em hardware real: Catalina 10.15.7 (13/11/2026) e Sequoia 15.8.5 (22/12/2026).** Os problemas vistos na instalação do Sequoia, e o que fazer, estão no guia [Hackintosh troubleshooting](https://github.com/RLuf/hackintosh-radeon-610m/blob/main/docs/TROUBLESHOOTING.md) (em inglês).
 
 ---
 
@@ -178,7 +178,10 @@ Na **máquina que vai gravar o disco**, como root:
 
 ```bash
 sudo ./fzmacinstall.sh
+sudo ./fzmacinstall.sh --hostname NOME   # o mesmo, com o nome do computador no macOS já informado
 ```
+
+As opções 1, 2 e 6 (quando a `CATREC` é gravada) perguntam o nome do computador (hostname) do novo macOS junto com os ajustes do primeiro boot; Enter usa `rluf-macos`. Com `--hostname` o nome não é perguntado, e é preparado mesmo que você pule os outros ajustes. O `fzmac-first-boot.command` aplica o nome quando você o executa no macOS.
 
 Menu principal: `1)` disco físico ou externo bootável, `2)` arquivo de imagem `.img`, `3)` gravar imagem pronta em um disco, `4)` testar o boot de um disco ou imagem numa VM, `5)` montar o pacote opcional para abrir uma issue, `6)` disco que já tem outro sistema (você escolhe o espaço livre ou a partição, até sem formato, para o macOS; o OpenCore pode ir para a partição EFI que o disco já tem). Na opção 1, escolha o perfil `1` (esta máquina) ou `2` (JSON do destino). O instalador analisa o hardware, pergunta a versão do macOS, a rede do recovery, o modo de vídeo, o menu e o particionamento, pede a confirmação **digitando o caminho do disco**, grava e relê o que gravou.
 
@@ -206,7 +209,7 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 ## Framework de Desenvolvimento
 
 - **Um ramo por versão de release**: `release/vN.NN`, criado a partir da tag e guardado como histórico, versionamento e backup. A `main` só muda por pull request.
-- **Testes que rodam o instalador de verdade**: o `tests/option6.sh` conduz a opção 6 num disco de imagem com um firmware de teste (14 casos, 77 verificações) e não toca em disco real; o planejador é conferido em seis perfis de hardware.
+- **Testes que rodam o instalador de verdade**: o `tests/option6.sh` conduz a opção 6 num disco de imagem com um firmware de teste (14 casos, 83 verificações) e não toca em disco real; o planejador é conferido em seis perfis de hardware.
 - **CI em todo pull request**: shell (`bash -n`, `shellcheck`), Python 3.9, 3.12 e 3.13, opção 6 em FAT32 com a tabela escrita pelo `sgdisk` e pelo `sfdisk`, o pacote da release, e o programa do primeiro boot num macOS 15 de verdade quando ele muda.
 - **Release por tag**: enviar `vN.NN` testa, empacota e publica, com as notas tiradas do [`CHANGELOG.md`](CHANGELOG.md).
 - **Documentação como parte da mudança**: um `README.md` em cada pasta, o aviso de licença em cada arquivo e o [`AGENTS.md`](AGENTS.md) com as regras para pessoas e agentes de IA que mexem no código.
@@ -261,7 +264,7 @@ python3 fzmac_bootdiag.py logs --oc /caminho/raiz-da-EFI   # classifica os logs 
 
 ## Repositórios Relacionados
 
-- [**RLuf/hackintosh-radeon-610m-sequoia**](https://github.com/RLuf/hackintosh-radeon-610m-sequoia): Metal 3D e composição de tela pela GPU na Radeon 610M no macOS Sequoia, no mesmo Lenovo IdeaPad 1 `82X5` que este instalador preparou primeiro. O driver v0044 roda com Metal no Sequoia 15.8.5 instalado por esta ferramenta (23/12/2026). Esse driver fica no repositório dele; o `fzmacinstall` em si continua gerando a 610M com vídeo básico em framebuffer.
+- [**RLuf/hackintosh-radeon-610m**](https://github.com/RLuf/hackintosh-radeon-610m): Metal 3D e composição de tela pela GPU na Radeon 610M no macOS Sequoia, no mesmo Lenovo IdeaPad 1 `82X5` que este instalador preparou primeiro. O driver v0044 roda com Metal no Sequoia 15.8.5 instalado por esta ferramenta (23/12/2026). Esse driver fica no repositório dele; o `fzmacinstall` em si continua gerando a 610M com vídeo básico em framebuffer.
 - [**RLuf/fzmacscript**](https://github.com/RLuf/fzmacscript): Mac OS X 10.6 legado em máquinas virtuais no Proxmox VE.
 
 ---

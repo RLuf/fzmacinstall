@@ -55,7 +55,7 @@ The rules follow the [Dortania OpenCore Install Guide](https://dortania.github.i
 | EFI build + `fzmac_hw.py validate` + `ocvalidate` (OpenCore 1.0.8) | ✅ | Offline (`walker02-real.json`; `pop-real` profile with ACPI tables) |
 | Custom `SSDT-CPUR-FZ`, `SSDT-I2CSTA-FZ` and `SSDT-XOSI` generation from the target's ACPI tables | ✅ | Offline (`pop-real` build) |
 | Menu modes `staged` and `manual`, `fzmac_issue.py pack`, `--identity-from` (serial/MLB/UUID/ROM kept) | ✅ | Offline (local tests, Nov 15) |
-| Option 6 on a disk image: free space, partitions made earlier (even unformatted) or split, table written by `sgdisk` or `sfdisk`, checked GPT backup, OpenCore written to the existing EFI partition, boot option at the end of the order (`tests/option6.sh`, 14 cases, 77 checks) | ✅ | CI (loop device, FAT32) |
+| Option 6 on a disk image: free space, partitions made earlier (even unformatted) or split, table written by `sgdisk` or `sfdisk`, checked GPT backup, OpenCore written to the existing EFI partition, boot option at the end of the order (`tests/option6.sh`, 14 cases, 83 checks) | ✅ | CI (loop device, FAT32) |
 
 | Also included |
 |---|
@@ -69,7 +69,7 @@ The rules follow the [Dortania OpenCore Install Guide](https://dortania.github.i
 | `README.txt` at the root of `CATREC` (what the disk is and where to start) and in its `fzmac` folder (each file, when to use it and the command), with option 1, 2 or 6 |
 | `mac/fzmac-first-boot.command` (time zone, Mac name and SSH chosen once in the installer; on macOS it asks only for the administrator password) |
 
-> **macOS versions:** the installer offers High Sierra through Sequoia (board-IDs from OpenCorePkg 1.0.8 `recovery_urls.txt`), **Installed end to end on real hardware: Catalina 10.15.7 (Nov 13, 2026) and Sequoia 15.8.5 (Dec 22, 2026).** Problems seen during the Sequoia installation, and what to do, are in the [Hackintosh troubleshooting](https://github.com/RLuf/hackintosh-radeon-610m-sequoia/blob/main/docs/TROUBLESHOOTING.md) guide.
+> **macOS versions:** the installer offers High Sierra through Sequoia (board-IDs from OpenCorePkg 1.0.8 `recovery_urls.txt`). **Installed end to end on real hardware: Catalina 10.15.7 (Nov 13, 2026) and Sequoia 15.8.5 (Dec 22, 2026).** Problems seen during the Sequoia installation, and what to do, are in the [Hackintosh troubleshooting](https://github.com/RLuf/hackintosh-radeon-610m/blob/main/docs/TROUBLESHOOTING.md) guide.
 
 ---
 
@@ -176,7 +176,10 @@ On the **machine that writes the disk**, as root:
 
 ```bash
 sudo ./fzmacinstall.sh
+sudo ./fzmacinstall.sh --hostname NAME   # the same, with the machine name of macOS already given
 ```
+
+Options 1, 2 and 6 (when `CATREC` is written) ask for the machine name (hostname) of the new macOS with the first-boot settings; Enter uses `rluf-macos`. With `--hostname` the name is not asked, and it is prepared even if you skip the other settings. `fzmac-first-boot.command` applies it when you run it on macOS.
 
 Main menu: `1)` physical or external bootable disk, `2)` `.img` image file, `3)` write a ready image to a disk, `4)` test booting a disk or image in a VM, `5)` build an optional issue bundle, `6)` a disk that already holds another system (you pick the free space or the partition, even unformatted, for macOS; OpenCore can go into the EFI partition the disk already has). For option 1, pick profile `1` (this machine) or `2` (target JSON). The installer analyzes the hardware, asks for the macOS version, recovery network, video mode, menu mode and partition layout, asks you to **type the disk path** to confirm, writes, and reads back what it wrote.
 
@@ -204,7 +207,7 @@ python3 fzmac_bootdiag.py logs --oc /path/to/EFI-root  # classify OpenCore boot 
 ## Development Framework
 
 - **One branch per release version**: `release/vN.NN`, created from the tag and kept as history, versioning and backup. `main` changes only through pull requests.
-- **Tests that run the real installer**: `tests/option6.sh` drives option 6 on a disk image with a test firmware (14 cases, 77 checks) and touches no real disk; the planner is checked against six hardware profiles.
+- **Tests that run the real installer**: `tests/option6.sh` drives option 6 on a disk image with a test firmware (14 cases, 83 checks) and touches no real disk; the planner is checked against six hardware profiles.
 - **CI on every pull request**: shell (`bash -n`, `shellcheck`), Python 3.9, 3.12 and 3.13, option 6 on FAT32 with the table written by `sgdisk` and by `sfdisk`, the release package, and the first-boot program on a real macOS 15 when it changes.
 - **Releases by tag**: pushing `vN.NN` tests, packages and publishes, with the notes taken from [`CHANGELOG.md`](CHANGELOG.md).
 - **Documentation as part of the change**: a `README.md` in every folder, the license notice in every file, and [`AGENTS.md`](AGENTS.md) with the rules for people and AI agents working on the code.
@@ -259,7 +262,7 @@ python3 fzmac_bootdiag.py logs --oc /path/to/EFI-root  # classify OpenCore boot 
 
 ## Related Repositories
 
-- [**RLuf/hackintosh-radeon-610m-sequoia**](https://github.com/RLuf/hackintosh-radeon-610m-sequoia): Metal 3D and GPU-composited display for the Radeon 610M under macOS Sequoia, on the same Lenovo IdeaPad 1 `82X5` this installer first set up. Driver v0044 runs with Metal on the Sequoia 15.8.5 installed by this tool (Dec 23, 2026). That driver lives in its own repository; `fzmacinstall` itself still builds the 610M with basic framebuffer video.
+- [**RLuf/hackintosh-radeon-610m**](https://github.com/RLuf/hackintosh-radeon-610m): Metal 3D and GPU-composited display for the Radeon 610M under macOS Sequoia, on the same Lenovo IdeaPad 1 `82X5` this installer first set up. Driver v0044 runs with Metal on the Sequoia 15.8.5 installed by this tool (Dec 23, 2026). That driver lives in its own repository; `fzmacinstall` itself still builds the 610M with basic framebuffer video.
 - [**RLuf/fzmacscript**](https://github.com/RLuf/fzmacscript): legacy Mac OS X 10.6 on Proxmox VE virtual machines.
 
 ---

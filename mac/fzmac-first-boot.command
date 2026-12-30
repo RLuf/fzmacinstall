@@ -96,11 +96,14 @@ say
 NAME_NOW="$(scutil --get ComputerName 2>/dev/null)"
 say "2. Machine name. Now: ${NAME_NOW:-no name}."
 NAME_NEW="$(ask "   Name to use (Enter = $([ -n "$(conf NAME)" ] && conf NAME || echo 'keep as it is')):" "$(conf NAME)")"
-if [ -n "$NAME_NEW" ] && [ "$NAME_NEW" != "$NAME_NOW" ]; then
-    # network name: only letters, numbers and hyphen
-    NET_NAME="$(printf '%s' "$NAME_NEW" | LC_ALL=C tr -c 'A-Za-z0-9\n' '-' | sed -e 's/--*/-/g' -e 's/^-//' -e 's/-$//')"
-    sudo scutil --set ComputerName "$NAME_NEW" && sudo scutil --set LocalHostName "$NET_NAME" && sudo scutil --set HostName "$NET_NAME" \
-        && say "   Name set to $NAME_NEW (on the network: $NET_NAME.local)."
+# network name: only letters, numbers and hyphen
+NET_NAME="$(printf '%s' "$NAME_NEW" | LC_ALL=C tr -c 'A-Za-z0-9\n' '-' | sed -e 's/--*/-/g' -e 's/^-//' -e 's/-$//')"
+if [ -n "$NAME_NEW" ] && [ "$NAME_NEW/$NET_NAME/$NET_NAME" != "$NAME_NOW/$(scutil --get LocalHostName 2>/dev/null)/$(scutil --get HostName 2>/dev/null)" ]; then
+    if sudo scutil --set ComputerName "$NAME_NEW" && sudo scutil --set LocalHostName "$NET_NAME" && sudo scutil --set HostName "$NET_NAME"; then
+        say "   Name set to $NAME_NEW (on the network: $NET_NAME.local)."
+    else
+        RC=1; say "   The name was not set. Run this program again."
+    fi
 else
     say "   Name kept."
 fi
