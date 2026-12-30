@@ -20,7 +20,8 @@
 #   K. sgdisk that exits with 0 without writing: detected, sfdisk writes the table
 #   L. copy of the table that does not appear (sgdisk isolated in another root): stops before changing the disk
 #   M. partition with a file system: only used when its path is typed, and the old signature goes away
-#   N. first boot: the choice made in the installer (SSH on, no questions) reaches CATREC; without it, SSH=no
+#   N. first boot: the choice made in the installer (SSH on, no questions) reaches CATREC; without it, SSH=no;
+#      the machine name too (default, --hostname, names it refuses)
 # The firmware is a fake one: a test efibootmgr keeps the options in a folder. No real disk is touched.
 #
 # Usage (root):  sudo tests/option6.sh
@@ -142,12 +143,13 @@ mkdir -p "$T/rec/com.apple.recovery.boot"
 head -c 5000000 /dev/urandom > "$T/rec/com.apple.recovery.boot/BaseSystem.dmg"; echo c > "$T/rec/com.apple.recovery.boot/BaseSystem.chunklist"
 
 N=0
+ARGS=()   # options of the installer
 ok()   { N=$((N+1)); echo "  ok   $*"; }
 fail() { echo "  FAILED: $*" >&2; [[ -f $T/run.log ]] && sed 's/\x1b\[[0-9;]*m//g' "$T/run.log" | tail -25 >&2; exit 1; }
 check() { local d=$1; shift; if "$@"; then ok "$d"; else fail "$d"; fi; }
 run()  {   # run EXPECTED_RC ANSWERS...: runs the installer with the answers, one per line
     local want=$1 rc=0; shift
-    printf '%s\n' "$@" | bash "$SCRIPT" > "$T/run.log" 2>&1 || rc=$?
+    printf '%s\n' "$@" | bash "$SCRIPT" ${ARGS[@]+"${ARGS[@]}"} > "$T/run.log" 2>&1 || rc=$?
     [[ $rc == "$want" ]] || fail "the installer exited with $rc, expected $want"
 }
 # no pipe: with pipefail, a grep -q that finds the text early kills sed and the test failed now and then
@@ -348,5 +350,25 @@ new_disk
 run 0 6 "$LOOP" 1 2 y America/Sao_Paulo '' '' n "$REC" '' '' y "$LOOP"
 check "without the choice: SSH=no and MODE=ask" catrec_fz bash -c "grep -qx SSH=no $CF && grep -qx MODE=ask $CF"
 check "without the choice: no key in CATREC" catrec_fz test ! -e "$T/m/fzmac/authorized_keys"
+check "machine name: Enter gives rluf-macos" catrec_fz grep -qx NAME=rluf-macos "$CF"
+new_disk
+# --hostname: the name is not asked, so there is one answer less
+ARGS=(--hostname test-mac)
+run 0 6 "$LOOP" 1 2 y America/Sao_Paulo '' n "$REC" '' '' y "$LOOP"
+check "--hostname: name in CATREC, not asked" catrec_fz grep -qx NAME=test-mac "$CF"
+new_disk
+ARGS=(--hostname=test-mac)
+run 0 6 "$LOOP" 1 2 n "$REC" '' '' y "$LOOP"
+check "--hostname without the other settings: only the name" catrec_fz bash -c "grep -qx NAME=test-mac $CF && grep -qx SSH=no $CF && ! grep -q TIMEZONE $CF"
+ARGS=(--hostname '---')
+run 1 0
+check "--hostname refuses a name without letters or numbers" log_has "it needs at least one letter or number"
+ARGS=(--hostname --menu)
+run 1 0
+check "--hostname refuses another option in place of the name" log_has "it starts with a hyphen"
+ARGS=(--hostname test-mac)
+run 1 3
+check "--hostname warns where no CATREC is written" log_has "hostname is not used here"
+ARGS=()
 
 echo "option 6: $N checks, all passed."

@@ -5,8 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.18] - 2026-12-30
+
+The machine name of the new macOS is chosen in the installer.
+
 ### Added
+- `--hostname NAME`: machine name (hostname) of the new macOS. Without it the installer asks, and Enter uses `rluf-macos`. The name has up to 63 characters, at least one letter or number, and does not start with a hyphen; `fzmac-first-boot.command` applies it on macOS.
+- `tests/option6.sh`: checks for the default name, `--hostname` in both forms and the names it refuses (83 checks in all).
 - `CITATION.cff`, `README.md` and `README.pt-BR.md`: DOI of the Zenodo record, `10.5281/zenodo.25739039`, valid for all versions.
+
+### Changed
+- Machine name question: Enter now uses `rluf-macos`; until v1.17 it kept the name macOS chooses.
+- `fzmac-first-boot.command`: checks the three names of the machine (computer, local network and host), says when a name could not be set and ends with an error.
+- `README.md`, `README.pt-BR.md` and `CHANGELOG.md`: the Radeon 610M driver repository is now [RLuf/hackintosh-radeon-610m](https://github.com/RLuf/hackintosh-radeon-610m); the links use the new name.
 
 ## [1.17] - 2026-12-29
 
@@ -148,7 +159,7 @@ Installer and generator with the boot-hang tuning, safe video, staged menu, I2C 
 - Stable release by tag or manual dispatch (`workflow_dispatch` with the `vN.NN` tag, created by GitHub itself): `.github/workflows/release.yml` (tests, script version equal to the tag, package `fzmacinstall-vN.NN.tar.gz` + `SHA256SUMS` and notes taken from this changelog) and `tools/package.sh`.
 - CI (`.github/workflows/ci.yml`): `bash -n`, `shellcheck`, `py_compile -W error` on Python 3.9/3.12/3.13, `plan` on every profile of `tests/perfis` and packaging.
 - `LICENSE` (GPL-2.0), the license the source headers already declared.
-- README in English (`README.md`) and in pt-BR (`README.pt-BR.md`), in the pattern of the [hackintosh-radeon-610m-sequoia](https://github.com/RLuf/hackintosh-radeon-610m-sequoia) repository, with verified results and related repositories.
+- README in English (`README.md`) and in pt-BR (`README.pt-BR.md`), in the pattern of the [hackintosh-radeon-610m](https://github.com/RLuf/hackintosh-radeon-610m) repository, with verified results and related repositories.
 - **Boot hang and diagnosis (`foco-1`):** `fzmac_bootdiag.py` (cross analysis of OpenCore + `system.log` and safe adjustment of `slide`/`ProvideMaxSlide`/`ForceExitBootServices`), the options `--max-slide`, `--force-exit-bs` and `--hfs open|apple` (Apple's `HfsPlus.efi` with SHA-256 verification) and installer notices on read time versus a real hang.
 - **Safe video and separate experiment (`foco-2`):** `fzmac_video_exp.py` (isolated single-boot `EFI/OCX` instance), the selection `--video auto|driver|tentativa|basico` with a fallback entry in the OpenCore menu through `OpenShell.efi`, so a black screen never traps the user, and the choice `--amd-pat algrey|shaneee` for AMD Vanilla.
 - **Staged menu, report and post-install (`foco-3`):** the `fzmac_hw.py menu` subcommand (`etapas`/`manual`, `--bus`, `--timeout`, `--label`), the `.contentVisibility` file hiding the duplicated "EFI" entry, complete removal of the `INVIAVEL` verdict with a per-component map + minimal profile + `--platform` for unknown CPUs, `fzmac_issue.py` and `mac/fzmac-issue.command` (optional diagnostic bundle and issue URL, serials kept by default), and `mac/fzmac-primeiro-boot.command` (time zone, Mac name and optional SSH).

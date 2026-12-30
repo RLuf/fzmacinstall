@@ -26,7 +26,7 @@ if [[ ${1:-} == sshd ]]; then
     exec bash "$(cd "$(dirname "$0")" && pwd)/mac/fzmac-ssh.command" "$@"
 fi
 
-VERSION=1.17
+VERSION=1.18
 OSK='ourhardworkbythesewordsguardedpleasedontsteal(c)AppleComputerInc'
 CATALINA_BOARD='Mac-00BE6ED71E35EB86'
 # Board-ID of the Sequoia (15) recovery: Dortania installation guide, macrecovery.py
@@ -216,18 +216,45 @@ size_bytes() { if [[ -b $1 ]]; then blockdev --getsize64 "$1"; else stat -c %s "
 # macOS does not exist yet when the disk is written. What can be done from here is to leave on the CATREC partition a
 # program that the user runs with one command on the first boot, with the values already suggested.
 FIRST_BOOT=0
+DEFAULT_HOSTNAME=rluf-macos
+HOSTNAME_ARG=''          # --hostname NAME: the name is not asked
+hostname_problem() {     # prints why NAME cannot be the machine name; status 1 when it can
+    if [[ $1 == *$'\n'* ]]; then echo "it has more than one line"
+    elif (( ${#1} > 63 )); then echo "it has more than 63 characters"
+    elif [[ $1 != *[A-Za-z0-9]* ]]; then echo "it needs at least one letter or number"
+    elif [[ $1 == -* ]]; then echo "it starts with a hyphen"
+    else return 1; fi
+}
+hostname_unused() { [[ -z $HOSTNAME_ARG ]] || warn "--hostname is not used here: the name is prepared only when the CATREC partition is written."; }
 first_boot_setup() {
     local tz='' name='' key='' def='' home ssh=no mode=ask
     mkdir -p "$WORKDIR"
     rm -f "$WORKDIR/fzmac-first-boot.conf" "$WORKDIR/authorized_keys"
-    [[ -f $(dirname "$HW_TOOL")/mac/fzmac-first-boot.command ]] || return 0
+    [[ -f $(dirname "$HW_TOOL")/mac/fzmac-first-boot.command ]] || { hostname_unused; return 0; }
     echo
     echo "macOS first boot (optional). The installer leaves on the disk a program for you to run on macOS:"
     echo "it sets the time zone and the machine name and, if you want, turns on remote access (SSH)."
-    yesno "Prepare these settings?" y || return 0
+    if ! yesno "Prepare these settings?" y; then
+        [[ -n $HOSTNAME_ARG ]] || return 0
+        echo "Only the machine name given in --hostname is prepared: $HOSTNAME_ARG"
+        printf '%s\n' "# fzmacinstall: choices for fzmac-first-boot.command" MODE=auto SSH=no "NAME=$HOSTNAME_ARG" \
+            > "$WORKDIR/fzmac-first-boot.conf"
+        FIRST_BOOT=1
+        return 0
+    fi
     tz=$(timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null || true)
     ask tz "Time zone for macOS (macOS usually comes with the California one)" "$tz"
-    ask name "Machine name on macOS (Enter keeps the name macOS chooses)" ""
+    if [[ -n $HOSTNAME_ARG ]]; then
+        name=$HOSTNAME_ARG
+        echo "Machine name on macOS: $name (--hostname)"
+    else
+        while :; do
+            ask name "Machine name on macOS (hostname)" "$DEFAULT_HOSTNAME"
+            def=$(hostname_problem "$name") || break
+            warn "this name cannot be used: $def."
+        done
+        def=''
+    fi
     echo
     echo "Remote access (SSH). It connects the machine to your Claude account: Claude Code does not run on macOS"
     echo "Catalina, so it runs on another computer and operates the Mac over the network."
@@ -258,7 +285,7 @@ first_boot_setup() {
         echo "MODE=$mode"
         echo "SSH=$ssh"
         [[ -n $tz ]] && echo "TIMEZONE=$tz"
-        [[ -n $name ]] && echo "NAME=$name"
+        echo "NAME=$name"
     } > "$WORKDIR/fzmac-first-boot.conf"
     FIRST_BOOT=1
 }
@@ -1401,6 +1428,7 @@ mode_free() {
 
     RECOVERY_BOARD=${RECOVERY_BOARD:-$SEQUOIA_BOARD}; RECOVERY_MLB=${RECOVERY_MLB:-00000000000000000}
     REC_MIB=0
+    (( with_rec )) || hostname_unused
     if (( with_rec )); then
         first_boot_setup
         obtain_recovery
@@ -1791,6 +1819,7 @@ usage() {
     cat <<EOF
 fzmacinstall.sh $VERSION
 Usage: fzmacinstall.sh                     interactive menu (as root)
+       fzmacinstall.sh --hostname NAME      the same menu, with the machine name of macOS given here (default: $DEFAULT_HOSTNAME)
        fzmacinstall.sh sshd start|stop|status      on macOS: turns remote access (SSH) on or off, or shows it
        fzmacinstall.sh --menu DEV [staged|manual]  shows or changes the OpenCore menu of a disk already prepared
        fzmacinstall.sh --check-target DEV  only tells whether DEV can be a target; writes nothing
@@ -1799,6 +1828,13 @@ Usage: fzmacinstall.sh                     interactive menu (as root)
        fzmacinstall.sh --version | --help
 EOF
 }
+
+if [[ ${1:-} == --hostname || ${1:-} == --hostname=* ]]; then
+    if [[ $1 == --hostname=* ]]; then HOSTNAME_ARG=${1#--hostname=}; shift
+    else [[ $# -ge 2 ]] || die "usage: fzmacinstall.sh --hostname NAME"; HOSTNAME_ARG=$2; shift 2; fi
+    [[ $# -eq 0 ]] || die "--hostname goes alone, with the menu."
+    if reason=$(hostname_problem "$HOSTNAME_ARG"); then die "--hostname: $reason."; fi
+fi
 
 case ${1:-} in
     --help|-h)    usage; exit 0 ;;
@@ -1840,9 +1876,9 @@ while :; do
     case $MODE in
         1) mode_disk; break ;;
         2) mode_image; break ;;
-        3) mode_flash; break ;;
-        4) mode_boot_test; break ;;
-        5) mode_issue; break ;;
+        3) hostname_unused; mode_flash; break ;;
+        4) hostname_unused; mode_boot_test; break ;;
+        5) hostname_unused; mode_issue; break ;;
         6) mode_free; break ;;
         0) exit 0 ;;
         *) warn "invalid option." ;;
