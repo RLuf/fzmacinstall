@@ -38,6 +38,8 @@ jobs:
         run: python -W error -m py_compile fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_issue.py
       - name: plan on every profile
         run: for p in tests/profiles/*.json; do echo "== $p"; python fzmac_hw.py plan --profile "$p" >/dev/null; done
+      - name: AMD kernel patches of Tahoe
+        run: python tests/amd-tahoe.py
 
   option6:
     name: Option 6 on a disk image (FAT32)

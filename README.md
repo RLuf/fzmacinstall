@@ -82,7 +82,7 @@ Earlier versions could end with a single "unsupported" verdict. That verdict was
 - `fzmac_hw.py plan` reports the situation **per component** (processor, video, second GPU, audio, wired network, Wi-Fi, keyboard, trackpad) and always returns `0`.
 - A **minimum profile** stays available, with the basic UEFI GOP framebuffer as an automatic safety net instead of a blocker (`--allow-fb-only` is kept only for compatibility).
 - CPUs the rules do not recognize can try a known ruleset with `--platform` (`ivy`, `haswell`, `broadwell`, `skylake`, `kaby`, `coffee`, `comet`, `amd`).
-- AMD CPUs use the [AMD Vanilla](https://github.com/AMD-OSX/AMD_Vanilla) kernel patches (families `15h`, `16h`, `17h`, `19h`), with `--amd-pat algrey|shaneee` for A/B testing and Booter quirk sets `--booter A|B|C`.
+- AMD CPUs use the [AMD Vanilla](https://github.com/AMD-OSX/AMD_Vanilla) kernel patches (families `15h`, `16h`, `17h`, `19h`), with `--amd-pat algrey|shaneee` for A/B testing and Booter quirk sets `--booter A|B|C`. For macOS 26 Tahoe, `build` adds the Tahoe form of two of them (`probeBusGated` of IOPCIFamily and the non-monotonic time panic of `thread_invoke`/`thread_dispatch`) and limits the old form to the kernels it serves: on Tahoe the old bytes match other functions. On the `82X5` with Tahoe 26.7.5 this took the start from about 23 s to 1.27 s until the system disk, and the machine, which had restarted at the beginning of the boot in 11 of 15 starts, reached the desktop at the first attempt.
 - Hard blocks remain only where user data is at risk (`plan["refuse"]`) or when `build` needs an explicit `--platform`.
 
 ### 2. Safe video fallback and an isolated GPU experiment
@@ -249,7 +249,7 @@ python3 fzmac_bootdiag.py logs --oc /path/to/EFI-root  # classify OpenCore boot 
 
 - **OpenCore**, `ocvalidate`, `macserial`, `macrecovery.py`, `HfsPlus.efi` (OcBinaryData) and the kexts **Lilu**, **VirtualSMC**, **WhateverGreen**, **AppleALC**, **IntelMausi**, **NVMeFix**, **VoodooPS2**, **AppleMCEReporterDisabler**: [acidanthera](https://github.com/acidanthera).
 - **Dortania** guides: [OpenCore Install Guide](https://dortania.github.io/OpenCore-Install-Guide/) and [Getting Started With ACPI](https://github.com/dortania/Getting-Started-With-ACPI) (prebuilt SSDTs).
-- **AMD Vanilla** kernel patches: [AMD-OSX/AMD_Vanilla](https://github.com/AMD-OSX/AMD_Vanilla).
+- **AMD Vanilla** kernel patches: [AMD-OSX/AMD_Vanilla](https://github.com/AMD-OSX/AMD_Vanilla). Tahoe form of two of them: `probeBusGated` bytes by ExtremeXT with Penguin766 ([#212](https://github.com/AMD-OSX/AMD_Vanilla/pull/212), patch by CaseySJ) and `thread_invoke`/`thread_dispatch` bytes by laobamac ([#215](https://github.com/AMD-OSX/AMD_Vanilla/pull/215), patch by Visual).
 - **VoodooI2C** and satellites: [VoodooI2C/VoodooI2C](https://github.com/VoodooI2C/VoodooI2C) · **ECEnabler**: [1Revenger1/ECEnabler](https://github.com/1Revenger1/ECEnabler) · **HoRNDIS**: [TomHeaven/HoRNDIS](https://github.com/TomHeaven/HoRNDIS).
 - **RealtekRTL8111**, **LucyRTL8125Ethernet**, **AtherosE2200Ethernet**: [Mieze](https://github.com/Mieze).
 - **AirPort_RTW88** and the Sonoma+ legacy Wi-Fi stack package: [xnoah222/Realtek-AirPort-Family](https://github.com/xnoah222/Realtek-AirPort-Family) · **AMFIPass**: dhinakg · **BlueToolFixup**: [acidanthera/BrcmPatchRAM](https://github.com/acidanthera/BrcmPatchRAM) · **RealtekBluetoothFirmware** (thegwchr), copy from [HarveyYasuo/hp-14-em0021la-sequoia](https://github.com/HarveyYasuo/hp-14-em0021la-sequoia).

@@ -31,6 +31,7 @@ Instructions for AI agents working on this repository.
 bash -n fzmacinstall.sh mac/fzmac-issue.command mac/fzmac-first-boot.command mac/fzmac-sequoia.command tests/first-boot.sh
 python3 -m py_compile fzmac_hw.py fzmac_bootdiag.py fzmac_video_exp.py fzmac_issue.py
 for p in tests/profiles/*.json; do python3 fzmac_hw.py plan --profile "$p"; done
+python3 tests/amd-tahoe.py   # the two AMD Vanilla kernel patches that changed in macOS 26 Tahoe
 sudo tests/option6.sh        # option 6 on a 3 GiB disk image, with a test firmware; touches no real disk
 sudo FZ_GPT_TOOL=sfdisk tests/option6.sh   # the same cases with the table written by sfdisk
 ```

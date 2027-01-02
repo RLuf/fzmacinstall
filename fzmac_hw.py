@@ -1891,7 +1891,52 @@ def amd_patches(cfg, profile, efi_oc, pat="algrey"):
             entry["Replace"] = bytes(data)
         if "fix pat" in entry.get("Comment", "").lower():  # only one of the two "fix PAT" stays on
             entry["Enabled"] = entry["Comment"].lower().startswith("shaneee") == (pat == "shaneee")
-    cfg["Kernel"]["Patch"] = entries
+    cfg["Kernel"]["Patch"] = amd_tahoe_patches(entries)
+
+
+# Two AMD Vanilla patches whose bytes changed in macOS 26 Tahoe. Each row: identifier, bytes searched up to the last
+# kernel of the old form, that last kernel, bytes searched from the first kernel of the new form, that first kernel,
+# replacement in the new form (None keeps the one of the old patch) and the version text for the comment.
+# 1. IOPCIFamily, probeBusGated, "Disable 10 bit tags": the branch after the bit test is inverted in Darwin 25
+#    (jb became jae). Find and Replace of ExtremeXT, AMD-OSX/AMD_Vanilla pull request 212, with thanks there to
+#    Penguin766; the patch is by CaseySJ.
+# 2. kernel, thread_invoke and thread_dispatch, "Remove non-monotonic time panic": the field of the thread moved from
+#    0x48x to 0x49x in Darwin 25.4.0. Find of laobamac, AMD-OSX/AMD_Vanilla pull request 215; the patch is by Visual.
+# Measured on an IdeaPad 1 82X5 (Ryzen 5 7520U) with macOS 26.7.5, Darwin 25.6.0: the old bytes of both are absent from
+# the places they name and are found in other functions, where OpenCore applies them and reports success.
+AMD_TAHOE = (
+    ("com.apple.iokit.IOPCIFamily", "e0117200", "24.99.99", "e0117340", "25.0.0", "00000200", "26.0+"),
+    ("kernel", "480000800400000f0000000000", "25.3.99", "480000900400000f0000000000", "25.4.0", None, "26.4+"),
+)
+
+
+def kernel_tuple(text):
+    return tuple(int(part) for part in text.split(".")) if text else ()
+
+
+def amd_tahoe_patches(entries):
+    """The list with the Tahoe form of the two patches after the old one, which stops at the last kernel it serves."""
+    out = []
+    finds = {(e.get("Identifier"), bytes(e.get("Find", b"")).hex()) for e in entries}
+    for entry in entries:
+        out.append(entry)
+        for ident, old, last, new, first, replace, label in AMD_TAHOE:
+            if entry.get("Identifier") != ident or bytes(entry.get("Find", b"")).hex() != old:
+                continue
+            top = entry.get("MaxKernel", "")
+            if top and kernel_tuple(top) < kernel_tuple(first):
+                continue  # the list already limits the old form
+            entry["MaxKernel"] = last
+            if (ident, new) in finds:
+                continue  # the list already brings the new form
+            added = dict(entry, Find=bytes.fromhex(new), MinKernel=first, MaxKernel=top)
+            if replace:
+                added["Replace"] = bytes.fromhex(replace)
+            comment = entry.get("Comment", "")
+            head, sep, _ = comment.rpartition(" | ")
+            added["Comment"] = (head + sep if sep else comment + " | ") + label
+            out.append(added)
+    return out
 
 
 # ---------------------------------------------------------------- build
