@@ -5,6 +5,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- AMD, macOS 26 Tahoe: two kernel patches of the AMD Vanilla list no longer found their code on Tahoe and changed other functions instead, while OpenCore reported them as applied. `build` now limits each old form to the kernels it serves and adds the Tahoe form right after it (`amd_tahoe_patches` in `fzmac_hw.py`):
+  - `IOPCIFamily`, `probeBusGated`, "Disable 10 bit tags": old form up to Darwin 24.99.99, Tahoe form (`E0117340`) from Darwin 25.0.0. Bytes by ExtremeXT, [AMD-OSX/AMD_Vanilla#212](https://github.com/AMD-OSX/AMD_Vanilla/pull/212), found with Penguin766; patch by CaseySJ.
+  - kernel, `thread_invoke` and `thread_dispatch`, "Remove non-monotonic time panic": old form up to Darwin 25.3.99, Tahoe form (`480000900400000F0000000000`) from Darwin 25.4.0. Bytes by laobamac, [AMD-OSX/AMD_Vanilla#215](https://github.com/AMD-OSX/AMD_Vanilla/pull/215); patch by Visual.
+  - A list that already brings one of the Tahoe forms keeps it, with no second copy.
+- Measured on the IdeaPad 1 `82X5` (Ryzen 5 7520U) with macOS 26.7.5 (Darwin 25.6.0). The last start before and the first start after differ only in these two patches:
+
+  | | Before | After |
+  |---|---|---|
+  | Starts that reached the desktop | 4 of 15, never the first of a sequence | the first one |
+  | Kernel start to the system disk (BSD root) | about 23 s | 1.27 s |
+  | `triggered fail-safe by spinning` warnings in a start | 12 to 16 | 0 |
+  | Wi-Fi card (RTL8822CE) on the PCI bus | no interrupt, no capability list | both present, `en1` created |
+  | I2C touchpad | `Timeout waiting for bus` from VoodooI2C | opened by the touchpad driver |
+
+  Wi-Fi, Bluetooth and the touchpad work on that start.
+
+### Added
+- `tests/amd-tahoe.py`: 52 checks of the two patches (kernels each form serves, the bytes read in Sequoia 15.8.5 and Tahoe 26.7.5, a list that already has the Tahoe forms, a second pass). The CI runs it on the three Python versions.
+
 ## [1.18] - 2026-12-30
 
 The machine name of the new macOS is chosen in the installer.
